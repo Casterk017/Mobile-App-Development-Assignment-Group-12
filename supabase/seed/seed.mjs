@@ -117,35 +117,85 @@ const SEED_ACCOUNTS = [
   },
 ];
 
-async function ensureUser(account) {
-  const { data: existingProfile } = await supabase
-    .from('profiles')
-    .select('id, email')
-    .eq('email', account.email)
-    .maybeSingle();
+async function listAuthUsersByEmail() {
+  const byEmail = new Map();
+  let page = 1;
+  while (true) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+    if (error) {
+      throw new Error(`Failed listing existing auth users: ${error.message}`);
+    }
+    const users = data?.users ?? [];
+    for (const user of users) {
+      if (user.email) {
+        byEmail.set(user.email.toLowerCase(), user);
+      }
+    }
+    if (users.length < 1000) break;
+    page += 1;
+  }
+  return byEmail;
+}
 
-  if (existingProfile?.id) {
-    return existingProfile.id;
+async function ensureUser(account, existingAuthUsers) {
+  const email = account.email.toLowerCase();
+  const appMetadata = {
+    role: account.role,
+    department: account.department ?? null,
+  };
+  const userMetadata = {
+    display_name: account.displayName,
+    public_alias: account.publicAlias,
+  };
+
+  let userId = existingAuthUsers.get(email)?.id;
+
+  if (userId) {
+    // Sync metadata on pre-existing Auth user (e.g. created manually before migrations)
+    const { error: updateAuthError } = await supabase.auth.admin.updateUserById(userId, {
+      password: DEFAULT_PASSWORD,
+      email_confirm: true,
+      app_metadata: appMetadata,
+      user_metadata: userMetadata,
+    });
+    if (updateAuthError) {
+      throw new Error(`Failed updating existing auth user ${email}: ${updateAuthError.message}`);
+    }
+  } else {
+    const { data, error } = await supabase.auth.admin.createUser({
+      email,
+      password: DEFAULT_PASSWORD,
+      email_confirm: true,
+      app_metadata: appMetadata,
+      user_metadata: userMetadata,
+    });
+    if (error) {
+      throw new Error(`Failed creating ${email}: ${error.message}`);
+    }
+    userId = data.user.id;
   }
 
-  const { data, error } = await supabase.auth.admin.createUser({
-    email: account.email,
-    password: DEFAULT_PASSWORD,
-    email_confirm: true,
-    app_metadata: {
-      role: account.role,
-      ...(account.department ? { department: account.department } : {}),
-    },
-    user_metadata: {
+  // Ensure matching public.profiles row exists and matches expected role/department
+  const { error: profileError } = await supabase.from('profiles').upsert(
+    {
+      id: userId,
+      email,
       display_name: account.displayName,
       public_alias: account.publicAlias,
+      role: account.role,
+      department: account.department ?? null,
     },
-  });
+    { onConflict: 'id' },
+  );
 
-  if (error) {
-    throw new Error(`Failed creating ${account.email}: ${error.message}`);
+  if (profileError) {
+    throw new Error(`Failed syncing profile for ${email}: ${profileError.message}`);
   }
-  return data.user.id;
+
+  return userId;
 }
 
 async function seedReports(ids) {
@@ -428,9 +478,10 @@ async function seedChat(ids) {
 
 async function main() {
   console.log('Seeding Campus Safety & Incident Reporting System...');
+  const existingAuthUsers = await listAuthUsersByEmail();
   const ids = {};
   for (const account of SEED_ACCOUNTS) {
-    ids[account.key] = await ensureUser(account);
+    ids[account.key] = await ensureUser(account, existingAuthUsers);
     console.log(`  [OK] ${account.role.padEnd(11)} ${account.email}`);
   }
 
