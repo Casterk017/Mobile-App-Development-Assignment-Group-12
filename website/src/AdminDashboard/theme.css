@@ -1790,10 +1790,11 @@ select {
 .pick-list button:hover:not(:disabled) {
   background: var(--mint-soft);
 }
-.pick-list span {
+.pick-list span:not(.avatar) {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
 }
 
 /* ---------- accounts ---------- */

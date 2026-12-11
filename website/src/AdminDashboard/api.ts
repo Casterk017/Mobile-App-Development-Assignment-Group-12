@@ -17,7 +17,7 @@ import {
   getSupabaseClient,
   reportService,
 } from '../Database'
-import type { AdminDepartment, IncidentReport, Profile, UserRole } from '../Database'
+import type { AdminDepartment, ChatChannel, IncidentReport, Profile, UserRole } from '../Database'
 
 export interface Person {
   id: string
@@ -193,6 +193,61 @@ export async function getChannelPeers(channelIds: string[]): Promise<Record<stri
     ;(result[channelId] ??= []).push(String(row.profile_id))
   }
   return result
+}
+
+// ---- 7. Students you can start a chat with ------------------------------------
+// The database rules decide who you can see: the Super Admin sees every student,
+// an admin sees the students who reported to (or already chat with) their department.
+export async function listStudents(): Promise<Person[]> {
+  const wrapper = optionalFn<() => Promise<Profile[]>>(authService, 'listStudentProfiles')
+  if (wrapper) return (await wrapper()).map(personFromProfile)
+
+  // TEMP-SHIM: remove when authService.listStudentProfiles exists.
+  // 1) Preferred: a database function that lists every student (see the .sql file).
+  const listed = await getSupabaseClient().rpc('list_students_for_chat')
+  if (!listed.error) return ((listed.data ?? []) as Record<string, unknown>[]).map(personFromRow)
+
+  // 2) Fallback: read the profiles table. The database rules then only show an
+  //    admin the students who reported to (or already chat with) their department.
+  const { data, error } = await getSupabaseClient().from('profiles').select('*').eq('role', 'user')
+  if (error) throw toException(error, 'fetch_students_failed')
+  return ((data ?? []) as Record<string, unknown>[]).map(personFromRow)
+}
+
+// ---- 8. Start (or open) a chat with one student -------------------------------
+export async function openStudentChat(
+  studentId: string,
+  department: AdminDepartment,
+): Promise<ChatChannel> {
+  const wrapper = optionalFn<(studentId: string, department: AdminDepartment) => Promise<ChatChannel>>(
+    chatService,
+    'getOrCreateStudentChannel',
+  )
+  if (wrapper) return wrapper(studentId, department)
+
+  // TEMP-SHIM: remove when chatService.getOrCreateStudentChannel exists
+  const { data, error } = await getSupabaseClient().rpc('get_or_create_student_chat', {
+    p_student_id: studentId,
+    p_department: department,
+  })
+  if (error) {
+    if (error.code === 'PGRST202' || /could not find the function/i.test(error.message)) {
+      throw new DatabaseException(
+        'student_chat_function_missing',
+        'Starting a chat with a student needs a database function that has not been added yet. Ask Casterk017 to run the SQL file 202612110001_staff_start_student_chat.sql.',
+      )
+    }
+    throw toException(error, 'open_student_chat_failed')
+  }
+  const row = data as Record<string, unknown>
+  return {
+    id: String(row.id),
+    type: row.type as ChatChannel['type'],
+    name: row.name ? String(row.name) : null,
+    department: (row.department as AdminDepartment | null) ?? null,
+    studentId: row.student_id ? String(row.student_id) : null,
+    createdAt: String(row.created_at),
+  }
 }
 
 // ---- Helper: load many reports (used for account details) ---------------------

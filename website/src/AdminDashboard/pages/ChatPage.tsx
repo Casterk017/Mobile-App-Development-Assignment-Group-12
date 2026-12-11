@@ -7,7 +7,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { chatService } from '../../Database'
 import type { AdminDepartment, ChatChannel, ChatMessage, UserRole } from '../../Database'
-import { getChannelPeers, listStaff } from '../api'
+import { getChannelPeers, listStaff, listStudents, openStudentChat } from '../api'
 import type { Person } from '../api'
 import { useProfile } from '../auth/auth'
 import Icon from '../components/Icons'
@@ -19,6 +19,11 @@ import { personLabel, usePeople } from '../hooks/usePeople'
 import { useLive } from '../live/live'
 
 const DEPARTMENTS: AdminDepartment[] = ['facilities', 'cleaner', 'parking', 'security']
+
+/** Lower-case and drop spaces, dashes and a leading "ID" so "ID F60E-8169" finds "f60e8169...". */
+function squash(text: string): string {
+  return text.toLowerCase().replace(/^\s*id[\s:#-]*/, '').replace(/[^a-z0-9@.]/g, '')
+}
 
 function ChatThread({
   channel,
@@ -79,6 +84,15 @@ function ChatThread({
     if (el) el.scrollTop = el.scrollHeight
   }, [messages.length, loaded.loading])
 
+  // Real names: staff always show their real name; in a private student chat the
+  // student's real name is shown too. In the group chat students keep their alias.
+  const senders = usePeople(messages.map((m) => m.senderId))
+  const nameOf = (m: ChatMessage): string => {
+    const person = m.senderId ? senders[m.senderId] : undefined
+    if (person && person.name && (m.senderRole !== 'user' || channel.type === 'user_admin')) return person.name
+    return m.senderAlias
+  }
+
   const send = async (e?: FormEvent) => {
     e?.preventDefault()
     const body = text.trim()
@@ -136,7 +150,7 @@ function ChatThread({
                   <div className="bubble">
                     {showName && (
                       <span className="bubble-name">
-                        {m.senderAlias}
+                        {nameOf(m)}
                         {m.senderRole !== 'user' && <em>{ROLE_LABEL[m.senderRole]}</em>}
                       </span>
                     )}
@@ -185,7 +199,7 @@ function ChatThread({
           message={
             <>
               <p>
-                <strong>{toDelete.senderAlias}</strong>: “{truncate(toDelete.body, 140)}”
+                <strong>{nameOf(toDelete)}</strong>: “{truncate(toDelete.body, 140)}”
               </p>
               <p className="muted">It disappears for everyone. Only delete messages that break the rules.</p>
             </>
@@ -233,7 +247,7 @@ function NewStaffChatDialog({
   }
 
   return (
-    <Modal title="New staff chat" subtitle="Private chat between an admin and the Super Admin" onClose={onClose} width={460}>
+    <Modal title="New admin chat" subtitle="Private chat with a department admin" onClose={onClose} width={460}>
       {staff.error ? (
         <ErrorBox message={staff.error} onRetry={staff.reload} />
       ) : !staff.data ? (
@@ -268,6 +282,120 @@ function NewStaffChatDialog({
   )
 }
 
+function NewStudentChatDialog({
+  me,
+  channels,
+  onClose,
+  onOpen,
+}: {
+  me: { role: UserRole; department: AdminDepartment | null }
+  channels: ChatChannel[]
+  onClose: () => void
+  onOpen: (channelId: string) => void
+}) {
+  const students = useAsync(() => listStudents(), [])
+  const [search, setSearch] = useState('')
+  const [dept, setDept] = useState<AdminDepartment>(me.department ?? 'facilities')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const isSuper = me.role === 'super_admin'
+  const department: AdminDepartment = isSuper ? dept : (me.department ?? 'facilities')
+
+  const q = search.trim().toLowerCase()
+  const key = squash(search)
+  const options = (students.data ?? []).filter(
+    (p) =>
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.alias.toLowerCase().includes(q) ||
+      p.email.toLowerCase().includes(q) ||
+      Boolean(key && (squash(p.id).includes(key) || squash(p.email).includes(key))),
+  )
+
+  const open = async (p: Person) => {
+    setError(null)
+    const existing = channels.find((c) => c.type === 'user_admin' && c.studentId === p.id && c.department === department)
+    if (existing) {
+      onOpen(existing.id)
+      return
+    }
+    setBusy(p.id)
+    try {
+      const channel = await openStudentChat(p.id, department)
+      onOpen(channel.id)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open the chat.')
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Modal
+      title="New student chat"
+      subtitle={`Choose a student to talk to · ${DEPARTMENT_LABEL[department]} support`}
+      onClose={onClose}
+      width={480}
+    >
+      <label className="search">
+        <Icon name="search" size={18} />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, email or ID…"
+          aria-label="Search students"
+          autoFocus
+        />
+      </label>
+
+      {isSuper && (
+        <div className="dept-chips">
+          {DEPARTMENTS.map((d) => (
+            <button key={d} type="button" className={dept === d ? 'tab active' : 'tab'} onClick={() => setDept(d)}>
+              {DEPARTMENT_LABEL[d]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {students.error ? (
+        <ErrorBox message={students.error} onRetry={students.reload} />
+      ) : !students.data ? (
+        <Spinner />
+      ) : options.length === 0 ? (
+        <EmptyState
+          icon="users"
+          title="No students found"
+          text={q ? 'Try a different name, email or ID.' : 'There are no students you can chat with yet.'}
+        />
+      ) : (
+        <ul className="pick-list">
+          {options.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => void open(p)} disabled={busy !== null}>
+                <Avatar name={p.name || p.alias} size={38} />
+                <span>
+                  <strong>{p.name || p.alias}</strong>
+                  <small>
+                    ID {shortId(p.id)}
+                    {p.email ? ` · ${p.email}` : ''}
+                  </small>
+                </span>
+                {busy === p.id && <span className="spinner" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  )
+}
+
 export default function ChatPage() {
   const profile = useProfile()
   const live = useLive()
@@ -276,6 +404,8 @@ export default function ChatPage() {
   const [search, setSearch] = useState('')
   const [dept, setDept] = useState<AdminDepartment | 'all'>('all')
   const [newChat, setNewChat] = useState(false)
+  const [newStudentChat, setNewStudentChat] = useState(false)
+  const ensuredStaffChat = useRef(false)
 
   const isSuper = profile.role === 'super_admin'
   const channels = live.channels
@@ -290,11 +420,24 @@ export default function ChatPage() {
     ...Object.values(peers.data ?? {}).flat(),
   ])
 
+  // Name of the other person in a staff chat. First choice: look the person up.
+  // Backup: the chat is named "Name ↔ Name", so take the name that is not mine.
+  const staffTitle = (c: ChatChannel): string => {
+    const other = (peers.data?.[c.id] ?? []).find((id) => id !== profile.id)
+    if (other && people[other]?.name) return people[other].name
+    const mine = profile.displayName.trim().toLowerCase()
+    const names = (c.name ?? '')
+      .split('↔')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const theirs = names.find((n) => n.toLowerCase() !== mine)
+    return theirs ?? (isSuper ? 'Admin' : 'Super Admin')
+  }
+
   const titleOf = (c: ChatChannel): string => {
     if (c.type === 'community') return c.name ?? 'Campus Safety Circle'
     if (c.type === 'user_admin') return personLabel(people, c.studentId, 'Student')
-    const other = (peers.data?.[c.id] ?? []).find((id) => id !== profile.id)
-    return other ? personLabel(people, other, 'Staff') : `Staff chat ${shortId(c.id).slice(0, 4)}`
+    return staffTitle(c)
   }
   const subtitleOf = (c: ChatChannel): string => {
     if (c.type === 'community') return 'Group chat · all students and staff'
@@ -302,8 +445,18 @@ export default function ChatPage() {
     return 'Private staff chat'
   }
 
+  // Search by name, or by ID (student ID / person ID / chat ID).
   const q = search.trim().toLowerCase()
-  const matches = (c: ChatChannel) => !q || titleOf(c).toLowerCase().includes(q)
+  const matches = (c: ChatChannel) => {
+    if (!q) return true
+    if (titleOf(c).toLowerCase().includes(q)) return true
+    const key = squash(search)
+    if (!key) return false
+    const ids = [c.id, c.studentId ?? '', ...(peers.data?.[c.id] ?? [])]
+    if (ids.some((id) => id && squash(id).includes(key))) return true
+    const email = c.studentId ? people[c.studentId]?.email : undefined
+    return Boolean(email && squash(email).includes(key))
+  }
   const visibleStudents = studentChannels.filter((c) => matches(c) && (dept === 'all' || c.department === dept))
   const visibleStaff = staffChannels.filter(matches)
 
@@ -312,6 +465,30 @@ export default function ChatPage() {
   const canDelete = isSuper && selected?.type !== 'admin_super_admin'
 
   const select = (id: string | null) => setParams(id ? { channel: id } : {})
+
+  // An admin only ever talks to the Super Admin, so that chat is created
+  // automatically if it does not exist yet (no "+" button needed).
+  const { reloadChannels } = live
+  const needsStaffChat = !isSuper && Boolean(community) && staffChannels.length === 0
+  useEffect(() => {
+    if (!needsStaffChat || ensuredStaffChat.current) return
+    ensuredStaffChat.current = true
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const staff = await listStaff()
+          const superAdmin = staff.find((p) => p.role === 'super_admin')
+          if (superAdmin) {
+            await chatService.getOrCreateAdminSuperAdminChannel(superAdmin.id)
+            await reloadChannels()
+          }
+        } catch {
+          // not fatal: the chat simply stays hidden until the next visit
+        }
+      })()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [needsStaffChat, reloadChannels])
 
   const row = (c: ChatChannel, pinned = false) => (
     <li key={c.id}>
@@ -333,24 +510,29 @@ export default function ChatPage() {
       <aside className="chat-list">
         <label className="search">
           <Icon name="search" size={18} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats…" aria-label="Search chats" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or ID…" aria-label="Search chats" />
         </label>
 
         <ul>{community && matches(community) && row(community, true)}</ul>
 
         <div className="chat-section">
-          <h4>Staff</h4>
-          <button type="button" className="icon-btn" onClick={() => setNewChat(true)} aria-label="Start a staff chat" title="Start a staff chat">
-            <Icon name="plus" size={18} />
-          </button>
+          <h4>{isSuper ? 'Admins' : 'Super Admin'}</h4>
+          {isSuper && (
+            <button type="button" className="icon-btn" onClick={() => setNewChat(true)} aria-label="Start a chat with an admin" title="Start a chat with an admin">
+              <Icon name="plus" size={18} />
+            </button>
+          )}
         </div>
         <ul>
           {visibleStaff.map((c) => row(c))}
-          {visibleStaff.length === 0 && <li className="conv-empty">No staff chats yet</li>}
+          {visibleStaff.length === 0 && <li className="conv-empty">{isSuper ? 'No admin chats yet' : 'Loading your Super Admin chat…'}</li>}
         </ul>
 
         <div className="chat-section">
           <h4>Students</h4>
+          <button type="button" className="icon-btn" onClick={() => setNewStudentChat(true)} aria-label="Start a chat with a student" title="Start a chat with a student">
+            <Icon name="plus" size={18} />
+          </button>
         </div>
         {isSuper && (
           <div className="dept-chips">
@@ -389,6 +571,18 @@ export default function ChatPage() {
             action={community && <Chip tone="primary">Tip: the pinned group chat is at the top</Chip>}
           />
         </section>
+      )}
+
+      {newStudentChat && (
+        <NewStudentChatDialog
+          me={{ role: profile.role, department: profile.department }}
+          channels={channels}
+          onClose={() => setNewStudentChat(false)}
+          onOpen={(id) => {
+            setNewStudentChat(false)
+            void live.reloadChannels().then(() => select(id))
+          }}
+        />
       )}
 
       {newChat && (
