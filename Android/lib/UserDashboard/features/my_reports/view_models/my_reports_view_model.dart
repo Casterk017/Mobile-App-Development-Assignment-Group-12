@@ -41,6 +41,12 @@ class MyReportsViewModel extends ChangeNotifier {
   DateTimeRange? _dateRange;
   ReportSort _sort = ReportSort.newest;
 
+  int get activeFilterCount =>
+      (_status == null ? 0 : 1) +
+      (_category == null ? 0 : 1) +
+      (_dateRange == null ? 0 : 1) +
+      (_query.trim().isEmpty ? 0 : 1) +
+      (_sort == ReportSort.newest ? 0 : 1);
   bool get loading => _loading;
   bool get hasError => _hasError;
   ReportStatus? get status => _status;

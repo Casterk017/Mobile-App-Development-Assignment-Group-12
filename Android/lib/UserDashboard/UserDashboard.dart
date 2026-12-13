@@ -11,6 +11,9 @@ import 'app/locale_controller.dart';
 import 'app/student_shell.dart';
 import 'app/theme_controller.dart';
 import 'app/student_preferences.dart';
+import 'features/sign_in/views/sign_in_page.dart';
+import 'features/profile/models/student_profile_ui_model.dart';
+import 'features/leaderboard/models/leaderboard_entry_ui_model.dart';
 import 'features/community_chat/mock/mock_messages.dart';
 import 'features/community_chat/view_models/community_chat_view_model.dart';
 import 'features/leaderboard/mock/mock_rankings.dart';
@@ -55,11 +58,22 @@ class _MyAppState extends State<MyApp> {
   late final LocaleController _locale;
   late final ThemeController _appearance;
   late String _displayName;
+  late StudentProfileUiModel _profile;
+  final _navigator = GlobalKey<NavigatorState>();
+  bool _previewing = false;
   @override
   void initState() {
     super.initState();
     _displayName =
-        widget.initialPreferences.displayName ?? 'Edmund Chai En Yun';
+        widget.initialPreferences.profile?.displayName ??
+        widget.initialPreferences.displayName ??
+        'Edmund Chai En Yun';
+    _profile =
+        widget.initialPreferences.profile ??
+        StudentProfileUiModel(
+          displayName: _displayName,
+          studentId: widget.preferences?.studentId ?? demoStudentId,
+        );
     _locale = LocaleController(
       initialLocale: widget.initialPreferences.locale,
       savePreference: widget.preferences?.saveLocale,
@@ -70,9 +84,29 @@ class _MyAppState extends State<MyApp> {
     );
   }
 
-  Future<void> _saveName(String name) async {
-    await widget.preferences?.saveName(name);
-    if (mounted) setState(() => _displayName = name);
+  Future<void> _saveName(String name) =>
+      _saveProfile(_profile.copyWith(displayName: name));
+  Future<void> _saveProfile(StudentProfileUiModel profile) async {
+    await widget.preferences?.saveProfile(profile);
+    if (mounted) {
+      setState(() {
+        _profile = profile;
+        _displayName = profile.displayName;
+      });
+    }
+  }
+
+  void _openPreview() {
+    _chat.replaceMessages(mockStudentGroupMessages());
+    _adminChat.replaceMessages(mockAdminGroupMessages());
+    _reports.clearFilters();
+    _leaderboard.setPeriod(RankingPeriod.monthly);
+    setState(() => _previewing = true);
+  }
+
+  Future<void> _closePreview() async {
+    _navigator.currentState?.popUntil((route) => route.isFirst);
+    if (mounted) setState(() => _previewing = false);
   }
 
   final _reports = MyReportsViewModel(
@@ -82,7 +116,12 @@ class _MyAppState extends State<MyApp> {
   final _chat = CommunityChatViewModel(
     currentStudentId: demoStudentId,
     currentAlias: 'You',
-    messages: mockMessages(),
+    messages: mockStudentGroupMessages(),
+  );
+  final _adminChat = CommunityChatViewModel(
+    currentStudentId: demoStudentId,
+    currentAlias: 'You',
+    messages: mockAdminGroupMessages(),
   );
   final _leaderboard = LeaderboardViewModel(
     currentStudentId: demoStudentId,
@@ -96,6 +135,7 @@ class _MyAppState extends State<MyApp> {
     _appearance.dispose();
     _reports.dispose();
     _chat.dispose();
+    _adminChat.dispose();
     _leaderboard.dispose();
     super.dispose();
   }
@@ -105,6 +145,7 @@ class _MyAppState extends State<MyApp> {
     listenable: Listenable.merge([_locale, _appearance]),
     builder: (context, _) => MaterialApp(
       title: 'CampusSafe',
+      navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
       theme: campusTheme(),
       darkTheme: campusTheme(brightness: Brightness.dark),
@@ -121,15 +162,21 @@ class _MyAppState extends State<MyApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: StudentShell(
-        username: _displayName,
-        onNameChanged: _saveName,
-        localeController: _locale,
-        themeController: _appearance,
-        reportsViewModel: _reports,
-        chatViewModel: _chat,
-        leaderboardViewModel: _leaderboard,
-      ),
+      home: !_previewing
+          ? SignInPage(onPreview: _openPreview)
+          : StudentShell(
+              username: _displayName,
+              onNameChanged: _saveName,
+              onSignOut: _closePreview,
+              profile: _profile,
+              onProfileChanged: _saveProfile,
+              localeController: _locale,
+              themeController: _appearance,
+              reportsViewModel: _reports,
+              chatViewModel: _chat,
+              adminChatViewModel: _adminChat,
+              leaderboardViewModel: _leaderboard,
+            ),
     ),
   );
 }

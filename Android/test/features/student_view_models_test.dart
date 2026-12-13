@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/profile/models/student_profile_ui_model.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/theme_controller.dart';
@@ -14,6 +16,65 @@ import 'package:mobile_app_development_assignment_group_12/UserDashboard/feature
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/view_models/my_reports_view_model.dart';
 
 void main() {
+  test('active report filters count each criterion and reset together', () {
+    final vm = MyReportsViewModel(
+      currentStudentId: demoStudentId,
+      reports: mockReports(),
+    );
+    addTearDown(vm.dispose);
+    expect(vm.activeFilterCount, 0);
+    vm.setStatus(ReportStatus.pending);
+    vm.setCategory('lighting');
+    vm.setQuery('DEMO');
+    vm.setSort(ReportSort.oldest);
+    vm.setDateRange(
+      DateTimeRange(start: DateTime(2026, 11, 1), end: DateTime(2026, 11, 30)),
+    );
+    expect(vm.activeFilterCount, 5);
+    vm.clearFilters();
+    expect(vm.activeFilterCount, 0);
+    expect(vm.query, isEmpty);
+    expect(vm.sort, ReportSort.newest);
+  });
+
+  test('profile preferences are account scoped, atomic, and legacy name edits preserve details', () async {
+    final data = <String, String>{};
+    var fail = false;
+    final store = StudentPreferences(
+      studentId: 'one',
+      readString: (key) async => data[key],
+      writeString: (key, value) async {
+        if (fail) throw StateError('storage');
+        data[key] = value;
+      },
+    );
+    const profile = StudentProfileUiModel(
+      displayName: 'Mint Owl',
+      studentId: 'one',
+      phone: '+60 123456789',
+      programme: 'Computing',
+    );
+    await store.saveProfile(profile);
+    await store.saveName('Green Owl');
+    final updated = (await store.load()).profile!;
+    expect(updated.displayName, 'Green Owl');
+    expect(updated.phone, profile.phone);
+    expect(updated.programme, 'Computing');
+    fail = true;
+    await expectLater(
+      store.saveProfile(profile.copyWith(displayName: 'Unsaved')),
+      throwsStateError,
+    );
+    expect((await store.load()).displayName, 'Green Owl');
+    expect(
+      () => store.saveProfile(
+        const StudentProfileUiModel(displayName: 'Other', studentId: 'two'),
+      ),
+      throwsArgumentError,
+    );
+    expect(data.keys.where((key) => key.contains('password')), isEmpty);
+  });
+
   test(
     'preferences survive reloading and names are isolated by student',
     () async {

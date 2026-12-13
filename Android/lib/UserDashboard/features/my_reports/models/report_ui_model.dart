@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 enum ReportStatus {
   pending('pending', Color(0xFF825500)),
-  inProgress('inProgress', Color(0xFF235BA0)),
+  inProgress('inProgress', Color(0xFF126958)),
   resolved('resolved', Color(0xFF176C50)),
-  rejected('rejected', Color(0xFFA7343D));
+  rejected('rejected', Color(0xFF58635F));
 
   const ReportStatus(this.labelKey, this.color);
   final String labelKey;
@@ -13,9 +13,9 @@ enum ReportStatus {
       Theme.of(context).brightness == Brightness.dark
       ? switch (this) {
           ReportStatus.pending => const Color(0xFFF0CF87),
-          ReportStatus.inProgress => const Color(0xFFA8CEFF),
+          ReportStatus.inProgress => const Color(0xFFAADEC9),
           ReportStatus.resolved => const Color(0xFF9BDDBD),
-          ReportStatus.rejected => const Color(0xFFFFB4B6),
+          ReportStatus.rejected => const Color(0xFFCCD4D0),
         }
       : color;
 }

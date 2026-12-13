@@ -24,3 +24,25 @@ List<ChatMessageUiModel> mockMessages() => [
     sentAt: DateTime(2026, 11, 22, 9, 16),
   ),
 ];
+
+/// Independent sample histories for the two student-facing rooms.
+List<ChatMessageUiModel> mockStudentGroupMessages() => mockMessages()
+    .where((message) => message.role == ChatSenderRole.student)
+    .toList();
+List<ChatMessageUiModel> mockAdminGroupMessages() => [
+  ChatMessageUiModel(
+    id: 'admin-demo-1',
+    senderId: 'demo-student',
+    senderAlias: 'You',
+    text: 'Where should we report a broken light near a campus walkway?',
+    sentAt: DateTime(2026, 11, 22, 10, 0),
+  ),
+  ChatMessageUiModel(
+    id: 'admin-demo-2',
+    senderId: 'demo-admin',
+    senderAlias: 'Department Admin',
+    role: ChatSenderRole.departmentAdmin,
+    text: 'Please use the incident report form with the location. Keep personal incident details out of this group.',
+    sentAt: DateTime(2026, 11, 22, 10, 2),
+  ),
+];

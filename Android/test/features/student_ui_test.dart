@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/sign_in/views/sign_in_page.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/profile/views/edit_profile_page.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/profile/models/student_profile_ui_model.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/app_theme.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/locale_controller.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/student_preferences.dart';
@@ -33,6 +37,32 @@ Future<void> pumpStudentApp(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     const RepaintBoundary(key: ValueKey('student-preview'), child: MyApp()),
+  );
+  await tester.pumpAndSettle();
+  await enterPreview(tester);
+}
+
+Future<void> enterPreview(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('preview-dashboard')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('preview-dashboard')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> revealSetting(
+  WidgetTester tester,
+  String key, {
+  double delta = 150,
+}) async {
+  await tester.scrollUntilVisible(
+    find.byKey(ValueKey(key)),
+    delta,
+    scrollable: find
+        .descendant(
+          of: find.byType(StudentSettingsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first,
   );
   await tester.pumpAndSettle();
 }
@@ -84,6 +114,339 @@ void main() {
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
   });
+  testWidgets(
+    'login validates fields and never treats disconnected credentials as signed in',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const RepaintBoundary(key: ValueKey('student-preview'), child: MyApp()),
+      );
+      await tester.pumpAndSettle();
+      await capturePreview(tester, 'login');
+      await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your email or student ID.'), findsOneWidget);
+      expect(find.text('Enter your password.'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('login-identifier')),
+        'student@example.edu',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'example-only',
+      );
+      final field = find.byKey(const ValueKey('login-password'));
+      expect(tester.widget<TextFormField>(field).enabled, isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('login-error')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-home')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'login delegates authentication, prevents duplicate requests and supports retry',
+    (tester) async {
+      var calls = 0;
+      final request = Completer<void>();
+      await tester.pumpWidget(
+        host(
+          SignInPage(
+            onSignIn: (identifier, password) async {
+              calls++;
+              expect(identifier, 'student-123');
+              expect(password, 'example-only');
+              if (calls == 1) {
+                await request.future;
+              }
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('login-identifier')),
+        ' student-123 ',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'example-only',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('login-submit')))
+            .onPressed,
+        isNull,
+      );
+      expect(calls, 1);
+      request.completeError(StateError('unavailable'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not sign in. Check your details and try again.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.byKey(const ValueKey('login-error')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Edit profile saves display name phone and programme and restores them',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final data = <String, String>{};
+      final preferences = StudentPreferences(
+        studentId: 'profile-student',
+        readString: (key) async => data[key],
+        writeString: (key, value) async {
+          data[key] = value;
+        },
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('student-preview'),
+          child: MyApp(preferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await enterPreview(tester);
+      await tester.tap(find.byKey(const ValueKey('student-settings')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('edit-profile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-name-input')),
+        '  Mint Owl  ',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-phone-input')),
+        '+60 12 345 6789',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-programme-input')),
+        'Computer Science',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await capturePreview(tester, 'edit_profile');
+      await tester.ensureVisible(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfilePage), findsNothing);
+      await revealSetting(tester, 'settings-user-name', delta: -150);
+      expect(find.text('Mint Owl'), findsOneWidget);
+      final saved = await preferences.load();
+      expect(saved.profile!.phone, '+60 12 345 6789');
+      expect(saved.profile!.programme, 'Computer Science');
+      expect(saved.displayName, 'Mint Owl');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MyApp(preferences: preferences, initialPreferences: saved),
+      );
+      await tester.pumpAndSettle();
+      await enterPreview(tester);
+      expect(find.text('Mint Owl'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'profile validates optional phone and keeps edits after a failed save',
+    (tester) async {
+      var fail = true;
+      await tester.pumpWidget(
+        host(
+          EditProfilePage(
+            profile: const StudentProfileUiModel(
+              displayName: 'Mint Owl',
+              studentId: 's123',
+              email: 'student@example.edu',
+            ),
+            onSave: (_) async {
+              if (fail) throw StateError('storage');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-phone-input')),
+        '------',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter a valid phone number, or leave it blank.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-phone-input')),
+        '',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not save your profile. Please try again.'),
+        findsOneWidget,
+      );
+      fail = false;
+      expect(find.byKey(const ValueKey('profile-name-input')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('student and admin groups keep messages and drafts independent', (
+    tester,
+  ) async {
+    await pumpStudentApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-chat')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('chat-input'));
+    await tester.enterText(input, 'Student draft');
+    await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text('Department Admin'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    await tester.enterText(input, 'A message only for the admin group');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('send-message')));
+    await tester.pumpAndSettle();
+    await capturePreview(tester, 'admin_group');
+    expect(find.text('A message only for the admin group'), findsOneWidget);
+    await tester.enterText(input, 'Admin draft');
+    await tester.tap(find.byKey(const ValueKey('student-group-tab')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller!.text, 'Student draft');
+    expect(find.text('A message only for the admin group'), findsNothing);
+    expect(find.text('Department Admin'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller!.text, 'Admin draft');
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final language in ['en', 'ms', 'zh']) {
+    testWidgets(
+      'new screens support enlarged text on a small phone in $language',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MyApp(
+            initialPreferences: StudentPreferenceSnapshot(
+              locale: Locale(language),
+              themeMode: language == 'zh' ? ThemeMode.dark : ThemeMode.light,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await enterPreview(tester);
+        await tester.tap(find.byKey(const ValueKey('student-settings')));
+        await tester.pumpAndSettle();
+        await revealSetting(tester, 'edit-profile');
+        await tester.tap(find.byKey(const ValueKey('edit-profile')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('save-profile')),
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('nav-chat')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('admin-group-tab')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('chat-input')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('chat-input')));
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Android back confirms dirty profile edits and unchanged profiles exit directly',
+    (tester) async {
+      await pumpStudentApp(tester);
+      await tester.tap(find.byKey(const ValueKey('student-settings')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('edit-display-name')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfilePage), findsNothing);
+      expect(find.text('Discard your changes?'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-name-input')),
+        'Unsaved profile',
+      );
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('discard-profile')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('settings-user-name')))
+            .data,
+        'Edmund Chai En Yun',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('primary navigation preserves report filters and local chat', (
     tester,
   ) async {
@@ -103,7 +466,14 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     await capturePreview(tester, 'reports');
-    await tester.tap(find.byKey(const ValueKey('quick-status-resolved')));
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+    await capturePreview(tester, 'reports_overview');
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Status'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resolved').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
@@ -123,7 +493,7 @@ void main() {
       isEmpty,
     );
     expect(find.text('Student 1'), findsOneWidget);
-    expect(find.text('Department Admin'), findsOneWidget);
+    expect(find.text('Department Admin'), findsNothing);
     expect(find.text('You'), findsWidgets);
     await capturePreview(tester, 'chat');
     await tester.tap(find.byKey(const ValueKey('nav-ranking')));
@@ -135,11 +505,25 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('current-student-ranking')),
       200,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
-    expect(find.text('590 points'), findsWidgets);
+    expect(find.text('590 pts'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('nav-reports')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('quick-status-resolved')), findsOneWidget);
+    expect(
+      tester
+          .widget<MyReportsPage>(find.byType(MyReportsPage))
+          .viewModel
+          .status
+          ?.name,
+      'resolved',
+    );
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
     expect(find.text('A fictional safety tip'), findsOneWidget);
@@ -152,6 +536,7 @@ void main() {
       await pumpStudentApp(tester);
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
+      await capturePreview(tester, 'settings_light');
       await tester.ensureVisible(find.byKey(const ValueKey('theme-dark')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme-dark')));
@@ -206,6 +591,55 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Overview filters update the summary and clear History search together',
+    (tester) async {
+      await pumpStudentApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-reports')));
+      await tester.pumpAndSettle();
+      final vm = tester
+          .widget<MyReportsPage>(find.byType(MyReportsPage))
+          .viewModel;
+      await tester.tap(find.text('Status'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resolved').last);
+      await tester.pumpAndSettle();
+      expect(vm.status?.name, 'resolved');
+      expect(vm.submittedReports.length, 3);
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Facilities').last);
+      await tester.pumpAndSettle();
+      expect(vm.category, 'facilities');
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('report-search')),
+        'DEMO-106',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      expect(vm.activeFilterCount, 0);
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('report-search')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('report search, compact filters and help states are usable', (
     tester,
   ) async {
@@ -218,6 +652,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('get-help')));
     await tester.pumpAndSettle();
+    await capturePreview(tester, 'safety_help');
     expect(find.text('Safety support'), findsOneWidget);
     expect(
       find.text('Verified campus contact details have not been supplied yet.'),
@@ -227,11 +662,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav-reports')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('report-search')),
       'DEMO-106',
     );
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Badge>(find.byKey(const ValueKey('active-report-filters')))
+          .isLabelVisible,
+      isTrue,
+    );
     await tester.tap(find.byKey(const ValueKey('report-filters')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('status-null')), findsOneWidget);
@@ -245,7 +688,13 @@ void main() {
         ),
       ),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     expect(
       find.descendant(
@@ -278,15 +727,16 @@ void main() {
     );
     await tester.pumpWidget(MyApp(preferences: store));
     await tester.pumpAndSettle();
+    await enterPreview(tester);
     await tester.tap(find.byKey(const ValueKey('student-settings')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('edit-display-name')));
+    await tester.tap(find.byKey(const ValueKey('edit-profile')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('display-name-input')),
+      find.byKey(const ValueKey('profile-name-input')),
       'Mint Owl',
     );
-    await tester.tap(find.byKey(const ValueKey('save-display-name')));
+    await tester.tap(find.byKey(const ValueKey('save-profile')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('theme-dark')));
     await tester.pumpAndSettle();
@@ -304,6 +754,7 @@ void main() {
       MyApp(preferences: store, initialPreferences: await store.load()),
     );
     await tester.pumpAndSettle();
+    await enterPreview(tester);
     expect(find.text('Mint Owl'), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
@@ -320,35 +771,42 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('DEMO-106'),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.tap(find.text('DEMO-106'));
     await tester.pumpAndSettle();
     expect(find.text('Report details'), findsOneWidget);
+    await capturePreview(tester, 'report_details');
     expect(find.text('Description'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'name edits validate and update Settings and Home for the session',
+    'profile name edits validate, update Home, and protect unsaved changes',
     (tester) async {
       await pumpStudentApp(tester);
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('edit-display-name')));
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('display-name-input')),
+        find.byKey(const ValueKey('profile-name-input')),
         '   ',
       );
-      await tester.tap(find.byKey(const ValueKey('save-display-name')));
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
       await tester.pumpAndSettle();
       expect(find.text('Please enter your name.'), findsOneWidget);
       await tester.enterText(
-        find.byKey(const ValueKey('display-name-input')),
+        find.byKey(const ValueKey('profile-name-input')),
         '  Avery Tan  ',
       );
-      await tester.tap(find.byKey(const ValueKey('save-display-name')));
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
       await tester.pumpAndSettle();
       expect(find.text('Avery Tan'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
@@ -367,13 +825,29 @@ void main() {
             .data,
         'Avery Tan',
       );
-      await tester.tap(find.byKey(const ValueKey('edit-display-name')));
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('display-name-input')),
+        find.byKey(const ValueKey('profile-name-input')),
         'Unsaved name',
       );
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your changes?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('keep-editing')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('profile-name-input')),
+            )
+            .controller!
+            .text,
+        'Unsaved name',
+      );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('discard-profile')));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -405,25 +879,29 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('edit-display-name')));
+      await tester.tap(find.byKey(const ValueKey('edit-profile')));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('display-name-input')),
+        find.byKey(const ValueKey('profile-name-input')),
         'Updated name',
       );
-      await tester.tap(find.byKey(const ValueKey('save-display-name')));
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
       await tester.pumpAndSettle();
       expect(
-        find.text('Could not save your name. Please try again.'),
+        find.text('Could not save your profile. Please try again.'),
         findsOneWidget,
       );
+      expect(find.byType(EditProfilePage), findsOneWidget);
       expect(
         tester
-            .widget<Text>(find.byKey(const ValueKey('settings-user-name')))
-            .data,
-        'Original name',
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('profile-name-input')),
+            )
+            .controller!
+            .text,
+        'Updated name',
       );
-      await tester.tap(find.byKey(const ValueKey('save-display-name')));
+      await tester.tap(find.byKey(const ValueKey('save-profile')));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -518,17 +996,17 @@ void main() {
     await capturePreview(tester, 'settings');
     await tester.tap(find.byKey(const ValueKey('language-settings')));
     await tester.pumpAndSettle();
+    await capturePreview(tester, 'language');
     await tester.tap(find.byKey(const ValueKey('language-ms')));
     await tester.pumpAndSettle();
-    expect(find.text('Tetapan bahasa'), findsOneWidget);
+    expect(find.text('Bahasa'), findsOneWidget);
     expect(
-      Localizations.localeOf(tester.element(find.text('Tetapan bahasa')))
-          .languageCode,
+      Localizations.localeOf(tester.element(find.text('Bahasa'))).languageCode,
       'ms',
     );
     await tester.tap(find.byKey(const ValueKey('language-zh')));
     await tester.pumpAndSettle();
-    expect(find.text('语言设置'), findsOneWidget);
+    expect(find.text('\u8bed\u8a00'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('设置'), findsOneWidget);
@@ -539,31 +1017,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'unconnected sign out explains integration without leaving Settings',
-    (tester) async {
-      await pumpStudentApp(tester);
-      await tester.tap(find.byKey(const ValueKey('student-settings')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('settings-sign-out')),
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('settings-sign-out')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sign out'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Sign-out integration is not connected in this prototype.'),
-        findsOneWidget,
-      );
-      expect(find.text('Settings'), findsOneWidget);
-    },
-  );
+  testWidgets('signing out of the preview returns to login', (tester) async {
+    await pumpStudentApp(tester);
+    await tester.tap(find.byKey(const ValueKey('student-settings')));
+    await tester.pumpAndSettle();
+    await revealSetting(tester, 'settings-sign-out');
+    await tester.pumpAndSettle();
+    await revealSetting(tester, 'settings-sign-out');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('login-submit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-home')), findsNothing);
+  });
 
   testWidgets(
     'injected map stays replaceable and Settings invokes sign-out callback',
@@ -582,7 +1050,13 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Injected map'),
         150,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       expect(find.text('Injected map'), findsOneWidget);
       expect(
@@ -603,9 +1077,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('settings-sign-out')),
-      );
+      await revealSetting(tester, 'settings-sign-out');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
@@ -624,10 +1096,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      0,
-    );
+    expect(find.byKey(const ValueKey('dashboard-user-name')), findsOneWidget);
   });
 
   for (final size in [
@@ -675,7 +1144,13 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('No successfully submitted reports'),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     expect(find.text('No successfully submitted reports'), findsOneWidget);
     await tester.pumpWidget(host(CommunityChatPage(viewModel: chat)));
@@ -683,7 +1158,17 @@ void main() {
     expect(find.text('Start a thoughtful conversation'), findsOneWidget);
     await tester.pumpWidget(host(LeaderboardPage(viewModel: ranking)));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('No rankings yet'), 200);
+    await tester.scrollUntilVisible(
+      find.text('No rankings yet'),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
     expect(find.text('No rankings yet'), findsOneWidget);
   });
 
@@ -694,9 +1179,7 @@ void main() {
       await pumpStudentApp(tester, size: const Size(320, 640), scale: 2);
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('language-settings')),
-      );
+      await revealSetting(tester, 'language-settings');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('language-settings')));
       await tester.pumpAndSettle();

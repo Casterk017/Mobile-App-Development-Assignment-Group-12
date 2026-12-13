@@ -10,39 +10,14 @@ class LeaderboardPodium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = CampusStrings.of(context);
     final leaders = entries.where((entry) => entry.rank <= 3).toList();
     if (leaders.isEmpty) return const SizedBox.shrink();
     return Container(
       key: const ValueKey('leaderboard-podium'),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.emoji_events_outlined,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFFE8C773)
-                    : const Color(0xFF675022),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  s.t('topContributors'),
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
               final complete = [1, 2, 3].every(
@@ -99,6 +74,8 @@ class _PodiumPlace extends StatelessWidget {
       2 => const Color(0xFFDDE6E3),
       _ => const Color(0xFFD5B799),
     };
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final initials = entry.alias
         .trim()
         .split(RegExp(r'\s+'))
@@ -110,79 +87,57 @@ class _PodiumPlace extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (winner)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Icon(
-              Icons.emoji_events_rounded,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFFE8C773)
-                  : const Color(0xFF866315),
-              size: 28,
-            ),
-          )
-        else
-          const SizedBox(height: 28),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: medal, width: 3),
-          ),
-          child: CircleAvatar(
-            radius: winner ? 27 : 23,
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-            child: Text(
-              initials,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Tooltip(
-          message: entry.alias,
+        CircleAvatar(
+          radius: 20,
+          backgroundColor: scheme.primaryContainer,
           child: Text(
-            entry.alias,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+            initials,
+            style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          '${entry.points}',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        Text(s.t('points'), style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 12),
         Container(
-          constraints: BoxConstraints(
-            minHeight: winner
-                ? 78
-                : entry.rank == 2
-                ? 58
-                : 42,
-          ),
-          width: double.infinity,
-          padding: const EdgeInsets.all(8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: medal,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-          ),
+          transform: Matrix4.translationValues(0, -3, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(color: medal, shape: BoxShape.circle),
           child: Text(
-            '#${entry.rank}',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            '${entry.rank}',
+            style: theme.textTheme.labelSmall?.copyWith(
               color: const Color(0xFF263B2B),
               fontWeight: FontWeight.w700,
             ),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          constraints: BoxConstraints(
+            minHeight: winner
+                ? 80
+                : entry.rank == 2
+                ? 64
+                : 54,
+          ),
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+          ),
+          child: Column(
+            children: [
+              Text(
+                entry.alias,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${entry.points} ${s.t('referencePoints')}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ),
         ),
       ],

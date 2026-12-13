@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
+import '../../../app/app_theme.dart';
 import '../widgets/campus_map_frame.dart';
 import 'safety_help.dart';
 
@@ -46,108 +47,127 @@ class _DashboardPageState extends State<DashboardPage> {
           constraints: const BoxConstraints(maxWidth: 1100),
           child: ListView(
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             children: [
-              LayoutBuilder(
-                builder: (context, header) {
-                  final enlarged =
-                      MediaQuery.textScalerOf(context).scale(1) > 1.3;
-                  final brand = Text(
-                    'CampusSafe',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontSize: enlarged ? 24 : 32,
-                      letterSpacing: -1,
-                    ),
-                  );
-                  final settings = IconButton(
+              Row(
+                children: [
+                  const Expanded(child: CampusBrand()),
+                  IconButton(
                     key: const ValueKey('student-settings'),
                     onPressed: widget.onOpenSettings,
                     tooltip: s.t('settings'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                      minimumSize: const Size(48, 48),
-                    ),
-                    icon: const Icon(Icons.settings_outlined),
-                  );
-                  if (enlarged) {
-                    return Column(
-                      children: [
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: settings,
-                        ),
-                        Center(child: brand),
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      const SizedBox(width: 48),
-                      Expanded(child: brand),
-                      settings,
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    icon: const Icon(Icons.settings_outlined, size: 22),
                   ),
-                  borderRadius: BorderRadius.circular(26),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                key: const ValueKey('dashboard-welcome-panel'),
+                padding: const EdgeInsets.all(22),
+                decoration: const BoxDecoration(
+                  color: CampusColors.primary,
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(24),
+                    bottomRight: Radius.circular(24),
+                    topLeft: Radius.circular(14),
+                    topRight: Radius.circular(14),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       s.t('welcome'),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.username,
-                      key: const ValueKey('dashboard-user-name'),
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.username,
+                            key: const ValueKey('dashboard-user-name'),
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 25,
+                                  height: 1.15,
+                                ),
+                          ),
+                        ),
+                        if (MediaQuery.textScalerOf(context).scale(1) <=
+                            1.3) ...[
+                          const SizedBox(width: 16),
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            size: 40,
+                            color: Colors.white,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      key: const ValueKey('report-incident'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: CampusColors.primary,
+                        minimumSize: const Size(double.infinity, 52),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                      ),
+                      onPressed:
+                          widget.onReportIncident ??
+                          () => ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(s.t('reportNotConnected'))),
+                          ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.description_outlined, size: 23),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              s.t('reportIncident'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward, size: 20),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    key: const ValueKey('report-incident'),
-                    icon: const Icon(Icons.add_circle_outline),
-                    label: Text(s.t('reportIncident')),
-                    onPressed:
-                        widget.onReportIncident ??
-                        () => ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(s.t('reportNotConnected'))),
-                        ),
-                  ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('get-help'),
-                    icon: const Icon(Icons.health_and_safety_outlined),
-                    label: Text(s.t('getHelp')),
-                    onPressed: () =>
-                        showSafetyHelp(context, contacts: widget.helpContacts),
-                  ),
-                ],
+              const SizedBox(height: 8),
+              TextButton(
+                key: const ValueKey('get-help'),
+                onPressed: () =>
+                    showSafetyHelp(context, contacts: widget.helpContacts),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  alignment: Alignment.centerLeft,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.support_agent_outlined, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(s.t('getHelp'))),
+                    const Icon(Icons.chevron_right, size: 20),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               SizedBox(
-                height: math.max(360, constraints.maxHeight * .62),
+                height: math.max(
+                  190,
+                  math.min(230, constraints.maxHeight * .31),
+                ),
                 child: CampusMapFrame(
                   map: widget.map,
                   mapBuilder: widget.mapBuilder,

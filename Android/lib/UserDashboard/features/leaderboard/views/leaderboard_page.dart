@@ -40,26 +40,20 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   parent: ClampingScrollPhysics(),
                 ),
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 children: [
                   StudentHeading(
-                    eyebrow: s.t('positiveImpact'),
-                    title: s.t('leaderboard'),
-                    subtitle: s.t('rankingSubtitle'),
+                    title: s.t('compactRanking'),
+                    subtitle: s.t('referenceRankingSubtitle'),
                   ),
-                  SegmentedButton<RankingPeriod>(
-                    segments: [
-                      ButtonSegment(
-                        value: RankingPeriod.monthly,
-                        label: Text(s.t('monthly')),
-                      ),
-                      ButtonSegment(
-                        value: RankingPeriod.allTime,
-                        label: Text(s.t('allTime')),
-                      ),
+                  CampusTabs<RankingPeriod>(
+                    values: const [
+                      RankingPeriod.monthly,
+                      RankingPeriod.allTime,
                     ],
-                    selected: {vm.period},
-                    onSelectionChanged: (value) => vm.setPeriod(value.first),
+                    labels: [s.t('monthly'), s.t('allTime')],
+                    selected: vm.period,
+                    onSelected: vm.setPeriod,
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -72,26 +66,6 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                           MaterialLocalizations.of(context)
                               .formatMonthYear(vm.month!),
                         ),
-                      TextButton.icon(
-                        key: const ValueKey('points-guide'),
-                        icon: const Icon(Icons.info_outline),
-                        label: Text(s.t('pointsGuide')),
-                        onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: Text(s.t('pointsGuide')),
-                            content: SingleChildScrollView(
-                              child: Text(s.t('pointsGuideBody')),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text(s.t('close')),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   if (vm.lastUpdated case final updated?)
@@ -115,7 +89,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                         icon: const Icon(Icons.refresh),
                       ),
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   if (vm.loading && !vm.hasData)
                     StudentStatePanel(
                       icon: Icons.leaderboard_outlined,
@@ -132,41 +106,78 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                       onAction: vm.loadRankings == null ? null : vm.refresh,
                     )
                   else ...[
-                    if (vm.entries.isNotEmpty)
-                      LeaderboardPodium(entries: vm.entries),
-                    const SizedBox(height: 24),
-                    Text(
-                      s.t('yourPosition'),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
                     if (vm.currentStudent case final current?)
                       LeaderboardEntryTile(
                         key: const ValueKey('current-student-ranking'),
                         entry: current,
                         highlight: true,
+                        hero: true,
                       )
                     else
                       Text(s.t('notRanked')),
-                    const SizedBox(height: 24),
-                    Text(
-                      s.t('communityRanking'),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    if (vm.entries.isNotEmpty) ...[
+                      LeaderboardPodium(entries: vm.entries),
+                      const SizedBox(height: 10),
+                    ],
+                    const Divider(height: 16),
                     if (vm.entries.isEmpty)
                       StudentStatePanel(
                         icon: Icons.people_outline,
                         title: s.t('noRanking'),
                         message: s.t('noRankingBody'),
                       ),
-                    for (final entry in vm.entries) ...[
-                      LeaderboardEntryTile(
-                        entry: entry,
-                        highlight: entry.studentId == vm.currentStudentId,
+                    if (vm.entries.any((entry) => entry.rank > 3))
+                      CampusPanel(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Column(
+                          children: [
+                            for (final entry in vm.entries.where(
+                              (entry) => entry.rank > 3,
+                            )) ...[
+                              LeaderboardEntryTile(
+                                entry: entry,
+                                highlight:
+                                    entry.studentId == vm.currentStudentId,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                    ],
+                    const SizedBox(height: 12),
+                    CampusPanel(
+                      padding: const EdgeInsets.all(4),
+                      child: TextButton.icon(
+                        key: const ValueKey('points-guide'),
+                        icon: const Icon(Icons.info_outline),
+                        label: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(s.t('pointsGuide')),
+                            const SizedBox(height: 3),
+                            Text(
+                              s.t('referencePointsCaption'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: Text(s.t('pointsGuide')),
+                            content: SingleChildScrollView(
+                              child: Text(s.t('pointsGuideBody')),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: Text(s.t('close')),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),

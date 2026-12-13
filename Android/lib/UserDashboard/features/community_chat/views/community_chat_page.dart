@@ -8,7 +8,14 @@ import '../view_models/community_chat_view_model.dart';
 import '../widgets/chat_message_bubble.dart';
 
 class CommunityChatPage extends StatefulWidget {
-  const CommunityChatPage({super.key, required this.viewModel});
+  const CommunityChatPage({
+    super.key,
+    required this.viewModel,
+    this.roomTitleKey = 'chatTitle',
+    this.roomAudienceKey = 'community',
+  });
+  final String roomTitleKey;
+  final String roomAudienceKey;
   final CommunityChatViewModel viewModel;
   @override
   State<CommunityChatPage> createState() => _CommunityChatPageState();
@@ -249,47 +256,65 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                 final content = Column(
                   children: [
                     Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: Theme.of(context).colorScheme.outlineVariant,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .025),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          CampusIconTile(
+                            widget.roomTitleKey == 'adminGroup'
+                                ? Icons.support_agent_outlined
+                                : Icons.groups_outlined,
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (!compact)
+                                Text(
+                                  s.t(widget.roomTitleKey),
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                if (!compact) ...[
+                                  const SizedBox(height: 2),
                                   Text(
-                                    s.t('community'),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelLarge
+                                    s.t(widget.roomAudienceKey),
+                                    style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: Theme.of(context)
                                               .colorScheme
-                                              .primary,
+                                              .onSurfaceVariant,
                                         ),
                                   ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  s.t('chatTitle'),
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
+                                ],
                               ],
                             ),
                           ),
-                          IconButton(
-                            onPressed: _guidelines,
-                            tooltip: s.t('guidelines'),
-                            icon: const Icon(Icons.policy_outlined),
-                          ),
+                          if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+                            IconButton(
+                              onPressed: _guidelines,
+                              tooltip: s.t('guidelines'),
+                              icon: const Icon(Icons.policy_outlined),
+                            )
+                          else
+                            TextButton(
+                              onPressed: _guidelines,
+                              child: Text(s.t('referenceRules')),
+                            ),
                         ],
                       ),
                     ),
@@ -324,9 +349,11 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                             )
                           : ListView.builder(
                               key: const ValueKey('chat-message-list'),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
                               controller: _scroll,
                               reverse: false,
-                              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                               itemCount: messages.length,
                               itemBuilder: (context, index) {
                                 final message = messages[index];
@@ -370,11 +397,24 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                           vertical: 12,
                                         ),
                                         child: Center(
-                                          child: Text(
-                                            label,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelMedium,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .surfaceContainerLow,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: Text(
+                                              label,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelMedium,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -412,6 +452,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                               controller: _input,
                               focusNode: _focus,
                               keyboardType: TextInputType.multiline,
+                              keyboardAppearance: Theme.of(context).brightness,
                               textInputAction: TextInputAction.newline,
                               onTapAlwaysCalled: true,
                               onTap: () {
@@ -429,8 +470,19 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                               maxLength: 1000,
                               textCapitalization: TextCapitalization.sentences,
                               decoration: InputDecoration(
-                                hintText: s.t('messageHint'),
+                                hintText: s.t('referenceMessage'),
                                 counterText: '',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                  borderSide: BorderSide(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
