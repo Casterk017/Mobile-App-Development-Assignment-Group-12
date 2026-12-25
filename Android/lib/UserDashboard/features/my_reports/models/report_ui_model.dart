@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 enum ReportStatus {
   pending('pending', Color(0xFF825500)),
-  inProgress('inProgress', Color(0xFF126958)),
+  inProgress('inProgress', Color(0xFF205DA8)),
   resolved('resolved', Color(0xFF176C50)),
-  rejected('rejected', Color(0xFF58635F));
+  rejected('rejected', Color(0xFFB3261E));
 
   const ReportStatus(this.labelKey, this.color);
   final String labelKey;
@@ -13,11 +13,21 @@ enum ReportStatus {
       Theme.of(context).brightness == Brightness.dark
       ? switch (this) {
           ReportStatus.pending => const Color(0xFFF0CF87),
-          ReportStatus.inProgress => const Color(0xFFAADEC9),
+          ReportStatus.inProgress => const Color(0xFFA9CDFF),
           ReportStatus.resolved => const Color(0xFF9BDDBD),
-          ReportStatus.rejected => const Color(0xFFCCD4D0),
+          ReportStatus.rejected => const Color(0xFFFFB4AB),
         }
       : color;
+
+  Color backgroundColor(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (this) {
+      ReportStatus.pending => Color(dark ? 0xFF463A1D : 0xFFFFF4CC),
+      ReportStatus.inProgress => Color(dark ? 0xFF203A57 : 0xFFE8F1FF),
+      ReportStatus.resolved => Color(dark ? 0xFF203F32 : 0xFFE4F4EA),
+      ReportStatus.rejected => Color(dark ? 0xFF512C2E : 0xFFFDE9E7),
+    };
+  }
 }
 
 /// Technical delivery and incident processing are deliberately independent.
@@ -38,6 +48,7 @@ class ReportUpdate {
 class ReportUiModel {
   ReportUiModel({
     required this.id,
+    this.databaseId,
     required this.studentId,
     required this.title,
     required this.categoryKey,
@@ -64,7 +75,11 @@ class ReportUiModel {
     }
   }
 
+  /// Human-readable report code used in the UI.
   final String id;
+
+  /// Original database UUID, retained separately for future integrations.
+  final String? databaseId;
   final String studentId;
   final String title;
   final String categoryKey;

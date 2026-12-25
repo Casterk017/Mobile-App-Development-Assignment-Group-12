@@ -4,6 +4,8 @@ import '../../../app/locale_controller.dart';
 import '../../../app/app_theme.dart';
 import '../view_models/community_chat_view_model.dart';
 import 'community_chat_page.dart';
+import 'department_support_page.dart';
+import '../view_models/student_chat_session.dart';
 
 /// Each room has a separate host-owned ViewModel, composer, history and scroll.
 /// Room membership and moderation must be enforced by the backend.
@@ -12,7 +14,11 @@ class CommunityChatRoomsPage extends StatefulWidget {
     super.key,
     required this.studentGroup,
     required this.adminGroup,
+    this.session,
+    this.active = true,
   }) : assert(!identical(studentGroup, adminGroup));
+  final bool active;
+  final StudentChatSession? session;
   final CommunityChatViewModel studentGroup;
   final CommunityChatViewModel adminGroup;
   @override
@@ -37,17 +43,10 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
                 s.t('compactCommunity'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              if (MediaQuery.textScalerOf(context).scale(1) <= 1.3) ...[
-                const SizedBox(height: 6),
-                Text(
-                  s.t('communitySubtitle'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               CampusTabs<int>(
                 values: const [0, 1],
-                labels: [s.t('studentsTab'), s.t('adminsTab')],
+                labels: [s.t('communityTab'), s.t('supportTab')],
                 keys: const [
                   ValueKey('student-group-tab'),
                   ValueKey('admin-group-tab'),
@@ -67,16 +66,28 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
             children: [
               CommunityChatPage(
                 key: const ValueKey('student-group-page'),
-                viewModel: widget.studentGroup,
-                roomTitleKey: 'studentGroup',
-                roomAudienceKey: 'studentsAudience',
+                active: widget.active && _room == 0,
+                viewModel: widget.session?.community ?? widget.studentGroup,
+                roomTitleKey: widget.session == null
+                    ? 'studentGroup'
+                    : 'chatTitle',
+                roomAudienceKey: widget.session == null
+                    ? 'studentsAudience'
+                    : 'communityAudience',
               ),
-              CommunityChatPage(
-                key: const ValueKey('admin-group-page'),
-                viewModel: widget.adminGroup,
-                roomTitleKey: 'adminGroup',
-                roomAudienceKey: 'studentsAdminsAudience',
-              ),
+              if (widget.session != null)
+                DepartmentSupportPage(
+                  session: widget.session!,
+                  active: widget.active && _room == 1,
+                )
+              else
+                CommunityChatPage(
+                  key: const ValueKey('admin-group-page'),
+                  active: widget.active && _room == 1,
+                  viewModel: widget.adminGroup,
+                  roomTitleKey: 'adminGroup',
+                  roomAudienceKey: 'studentsAdminsAudience',
+                ),
             ],
           ),
         ),

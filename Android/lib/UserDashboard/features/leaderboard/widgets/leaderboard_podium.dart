@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
+import '../../../app/app_theme.dart';
 import '../models/leaderboard_entry_ui_model.dart';
 import 'leaderboard_entry_tile.dart';
 
@@ -14,10 +15,22 @@ class LeaderboardPodium extends StatelessWidget {
     if (leaders.isEmpty) return const SizedBox.shrink();
     return Container(
       key: const ValueKey('leaderboard-podium'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            CampusStrings.of(context).t('topContributors'),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
               final complete = [1, 2, 3].every(
@@ -76,28 +89,20 @@ class _PodiumPlace extends StatelessWidget {
     };
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final initials = entry.alias
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => String.fromCharCode(word.runes.first))
-        .join()
-        .toUpperCase();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         CircleAvatar(
-          radius: 20,
-          backgroundColor: scheme.primaryContainer,
+          radius: winner ? 22 : 19,
+          backgroundColor: scheme.secondaryContainer,
           child: Text(
-            initials,
+            entry.initials,
             style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
           ),
         ),
         Container(
           transform: Matrix4.translationValues(0, -3, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(color: medal, shape: BoxShape.circle),
           child: Text(
             '${entry.rank}',
@@ -118,8 +123,8 @@ class _PodiumPlace extends StatelessWidget {
           ),
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
           decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+            color: winner ? CampusColors.primary : scheme.secondaryContainer,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
           ),
           child: Column(
             children: [
@@ -129,13 +134,23 @@ class _PodiumPlace extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
+                  color: winner ? Colors.white : scheme.onSecondaryContainer,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 '${entry.points} ${s.t('referencePoints')}',
-                style: theme.textTheme.bodySmall,
+                style:
+                    (winner
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.bodySmall)
+                        ?.copyWith(
+                          color: winner
+                              ? Colors.white
+                              : scheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
               ),
             ],
           ),

@@ -9,12 +9,15 @@ class LeaderboardViewModel extends ChangeNotifier {
     Map<RankingPeriod, LeaderboardEntryUiModel> currentStudentEntries =
         const {},
     this.loadRankings,
+    this.loadSnapshot,
     this.month,
-    this.lastUpdated,
+    DateTime? lastUpdated,
     this.offline = false,
     bool initialLoading = false,
     bool initialError = false,
-  }) : _rankings = {
+  }) : assert(loadRankings == null || loadSnapshot == null),
+       _lastUpdated = lastUpdated,
+       _rankings = {
          for (final entry in rankings.entries) entry.key: List.of(entry.value),
        },
        _currentStudentEntries = Map.of(currentStudentEntries),
@@ -23,13 +26,18 @@ class LeaderboardViewModel extends ChangeNotifier {
 
   final String currentStudentId;
   final DateTime? month;
-  final DateTime? lastUpdated;
+  DateTime? _lastUpdated;
+  DateTime? get lastUpdated => _lastUpdated;
   final bool offline;
-  bool get hasData => _rankings.values.any((entries) => entries.isNotEmpty);
+  bool get hasData =>
+      _rankings.values.any((entries) => entries.isNotEmpty) ||
+      _currentStudentEntries.isNotEmpty;
+  bool get hasLoader => loadSnapshot != null || loadRankings != null;
+  final Future<LeaderboardSnapshot> Function()? loadSnapshot;
   final Future<Map<RankingPeriod, List<LeaderboardEntryUiModel>>> Function()?
   loadRankings;
   Map<RankingPeriod, List<LeaderboardEntryUiModel>> _rankings;
-  final Map<RankingPeriod, LeaderboardEntryUiModel> _currentStudentEntries;
+  Map<RankingPeriod, LeaderboardEntryUiModel> _currentStudentEntries;
   RankingPeriod _period = RankingPeriod.monthly;
   bool _loading;
   bool _hasError;
@@ -42,11 +50,14 @@ class LeaderboardViewModel extends ChangeNotifier {
       ..sort((a, b) => a.rank.compareTo(b.rank)),
   );
   LeaderboardEntryUiModel? get currentStudent {
+    final supplied = _currentStudentEntries[_period];
+    if (supplied?.studentId == currentStudentId) return supplied;
+    // The connected own-rank endpoint is authoritative, including "not ranked".
+    if (loadSnapshot != null) return null;
     for (final entry in entries) {
       if (entry.studentId == currentStudentId) return entry;
     }
-    final supplied = _currentStudentEntries[_period];
-    return supplied?.studentId == currentStudentId ? supplied : null;
+    return null;
   }
 
   void setPeriod(RankingPeriod value) {
@@ -65,16 +76,30 @@ class LeaderboardViewModel extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    if (loadRankings == null || _loading) return;
+    if (_disposed || !hasLoader || _loading) return;
     _loading = true;
     _hasError = false;
     notifyListeners();
     try {
-      final results = await loadRankings!();
-      if (!_disposed) {
-        _rankings = {
-          for (final entry in results.entries) entry.key: List.of(entry.value),
-        };
+      if (loadSnapshot case final load?) {
+        final snapshot = await load();
+        if (!_disposed) {
+          _rankings = {
+            for (final entry in snapshot.rankings.entries)
+              entry.key: List.of(entry.value),
+          };
+          _currentStudentEntries = Map.of(snapshot.currentStudentEntries);
+          _lastUpdated = DateTime.now();
+        }
+      } else {
+        final results = await loadRankings!();
+        if (!_disposed) {
+          _rankings = {
+            for (final entry in results.entries)
+              entry.key: List.of(entry.value),
+          };
+          _lastUpdated = DateTime.now();
+        }
       }
     } catch (_) {
       if (!_disposed) _hasError = true;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/app_theme.dart';
 import '../../../app/locale_controller.dart';
 import '../models/leaderboard_entry_ui_model.dart';
 
@@ -19,90 +20,134 @@ class LeaderboardEntryTile extends StatelessWidget {
     final s = CampusStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    if (hero) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF075E4E),
-          borderRadius: BorderRadius.circular(12),
+    final avatar = CircleAvatar(
+      radius: hero ? 17 : 12,
+      backgroundColor: hero
+          ? const Color(0xFFD4EFE5)
+          : highlight
+          ? scheme.secondaryContainer
+          : scheme.primaryContainer,
+      child: Text(
+        entry.initials,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: hero ? CampusColors.primary : scheme.primary,
+          fontSize: hero ? 13 : 10,
+          fontWeight: FontWeight.w700,
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final children = [
+      ),
+    );
+    if (hero) {
+      final white = theme.textTheme.titleSmall?.copyWith(color: Colors.white);
+      return Tooltip(
+        message: '${entry.verifiedContributions} ${s.t('contributions')}',
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: CampusColors.primary,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                s.t('yourPosition'),
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white),
+                s.t('designYourRanking'),
+                style: white?.copyWith(fontWeight: FontWeight.w700),
               ),
-              Text(
-                '#${entry.rank} ${s.t('you')}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
-                ),
-              ),
-              Text(
-                '${entry.points} ${s.t('referencePoints')}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
-                ),
-              ),
-            ];
-            return constraints.maxWidth < 280 ||
-                    MediaQuery.textScalerOf(context).scale(1) > 1.3
-                ? Wrap(spacing: 20, runSpacing: 10, children: children)
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: children,
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact =
+                      constraints.maxWidth < 280 ||
+                      MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                  Widget identity() => Row(
+                    children: [
+                      avatar,
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          entry.alias,
+                          style: white,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   );
-          },
+                  final rank = Text(
+                    '#${entry.rank}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                  final points = Text(
+                    '${entry.points} ${s.t('referencePoints')}',
+                    style: white?.copyWith(fontWeight: FontWeight.w700),
+                  );
+                  Widget divider() => Container(
+                    width: 1,
+                    height: 26,
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    color: Colors.white.withValues(alpha: .4),
+                  );
+                  if (compact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        identity(),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 20,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [rank, points],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: identity()),
+                      divider(),
+                      rank,
+                      divider(),
+                      points,
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       );
     }
     return Tooltip(
       message: '${entry.verifiedContributions} ${s.t('contributions')}',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: highlight ? scheme.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
           border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
         ),
         child: Row(
           children: [
             SizedBox(
-              width: 25,
-              child: Text('${entry.rank}', style: theme.textTheme.titleSmall),
+              width: 30,
+              child: Text('${entry.rank}', style: theme.textTheme.bodyMedium),
             ),
-            CircleAvatar(
-              radius: 11,
-              backgroundColor: scheme.primaryContainer,
-              child: Icon(
-                Icons.person_outline,
-                size: 15,
-                color: scheme.primary,
-              ),
-            ),
-            const SizedBox(width: 10),
+            avatar,
+            const SizedBox(width: 9),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    highlight ? s.t('you') : entry.alias,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${entry.verifiedContributions} ${s.t('contributions')}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+              child: Text(
+                entry.alias,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Text(
-              '${entry.points} ${s.t('referencePoints')}',
+              '${entry.points}',
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
               ),

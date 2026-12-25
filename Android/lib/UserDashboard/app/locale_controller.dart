@@ -67,6 +67,10 @@ class CampusStrings {
     return values?[index] ?? key;
   }
 
+  /// Backend categories may grow independently of the app's translated labels.
+  String reportCategory(String key) =>
+      translations.containsKey(key) ? t(key) : key.replaceAll('_', ' ');
+
   String date(DateTime value, {bool time = true, bool showZone = false}) {
     final local = value.toLocal();
     if (material case final formatter?) {
@@ -86,6 +90,736 @@ class CampusStrings {
   }
 
   static const Map<String, List<String>> translations = {
+    "authSignInCaption": [
+      "Sign in to your account.",
+      "Log masuk ke akaun anda.",
+      "\u767b\u5f55\u60a8\u7684\u8d26\u6237\u3002",
+    ],
+    "authEmailLabel": [
+      "Email address",
+      "Alamat e-mel",
+      "\u90ae\u7bb1\u5730\u5740",
+    ],
+    "authNewHere": [
+      "New to CampusSafe?",
+      "Baru di CampusSafe?",
+      "\u9996\u6b21\u4f7f\u7528 CampusSafe\uff1f",
+    ],
+    "authAlreadyRegistered": [
+      "Already registered?",
+      "Sudah berdaftar?",
+      "\u5df2\u6709\u8d26\u6237\uff1f",
+    ],
+    "authCreateTitle": [
+      "Create your account",
+      "Cipta akaun anda",
+      "\u521b\u5efa\u60a8\u7684\u8d26\u6237",
+    ],
+    "authAliasHint": [
+      "Shown in community and ranking.",
+      "Dipaparkan dalam komuniti dan kedudukan.",
+      "\u663e\u793a\u5728\u793e\u533a\u548c\u6392\u884c\u699c\u4e2d\u3002",
+    ],
+    "authPasswordHint": [
+      "At least 8 characters.",
+      "Sekurang-kurangnya 8 aksara.",
+      "\u81f3\u5c11 8 \u4e2a\u5b57\u7b26\u3002",
+    ],
+
+    "mapChooseLocation": [
+      "Choose a location",
+      "Pilih lokasi",
+      "\u9009\u62e9\u5730\u70b9",
+    ],
+    "mapLocationCount": [
+      "{count} locations",
+      "{count} lokasi",
+      "{count} \u4e2a\u5730\u70b9",
+    ],
+    "mapLocationDetails": [
+      "Location details",
+      "Butiran lokasi",
+      "\u5730\u70b9\u8be6\u60c5",
+    ],
+
+    "designNeedHelp": [
+      "Emergency help",
+      "Bantuan kecemasan",
+      "\u7d27\u6025\u6c42\u52a9",
+    ],
+    "designCampusCommunity": [
+      "Campus community",
+      "Komuniti kampus",
+      "\u6821\u56ed\u793e\u533a",
+    ],
+    "designCommunitySubtitle": [
+      "Student safety discussion",
+      "Perbincangan keselamatan pelajar",
+      "\u5b66\u751f\u5b89\u5168\u8ba8\u8bba",
+    ],
+    "designMessageCommunity": [
+      "Message the community",
+      "Mesej komuniti",
+      "\u53d1\u9001\u793e\u533a\u6d88\u606f",
+    ],
+    "designAdminRole": ["Admin", "Pentadbir", "\u7ba1\u7406\u5458"],
+    "designYourRanking": [
+      "Your ranking",
+      "Kedudukan anda",
+      "\u60a8\u7684\u6392\u540d",
+    ],
+    "designPointsColumn": ["Points", "Mata", "\u79ef\u5206"],
+    "designRankColumn": ["Rank", "Kedudukan", "\u6392\u540d"],
+    "designContributorColumn": [
+      "Contributor",
+      "Penyumbang",
+      "\u8d21\u732e\u8005",
+    ],
+    "mapZoomIn": ["Zoom in", "Zum masuk", "\u653e\u5927"],
+    "mapZoomOut": ["Zoom out", "Zum keluar", "\u7f29\u5c0f"],
+    "mapSelectRedPin": [
+      "Select a red pin",
+      "Pilih pin merah",
+      "\u9009\u62e9\u7ea2\u8272\u56fe\u9489",
+    ],
+    "reportReceiptMessage": [
+      "Your report has been received.",
+      "Laporan anda telah diterima.",
+      "\u60a8\u7684\u62a5\u544a\u5df2\u6536\u5230\u3002",
+    ],
+    "receiptReportId": ["Report ID", "ID laporan", "\u62a5\u544a\u7f16\u53f7"],
+    "receiptViewReports": [
+      "View my reports",
+      "Lihat laporan saya",
+      "\u67e5\u770b\u6211\u7684\u62a5\u544a",
+    ],
+    "mapReportHeading": [
+      "Report using the map",
+      "Laporkan melalui peta",
+      "\u901a\u8fc7\u5730\u56fe\u62a5\u544a\u4e8b\u4ef6",
+    ],
+    "mapReportInstruction": [
+      "Tap the red pin for the area where you want to report an incident.",
+      "Ketik pin merah bagi kawasan yang ingin anda laporkan.",
+      "\u70b9\u51fb\u60a8\u8981\u62a5\u544a\u4e8b\u4ef6\u533a\u57df\u7684\u7ea2\u8272\u56fe\u9489\u3002",
+    ],
+    "mockContactLabel": [
+      "Demo only",
+      "Demo sahaja",
+      "\u4ec5\u4f9b\u6f14\u793a",
+    ],
+    "mockContactNotice": [
+      "Demo number only. No call is available.",
+      "Nombor demo sahaja. Panggilan tidak tersedia.",
+      "\u4ec5\u4e3a\u6f14\u793a\u53f7\u7801\uff0c\u65e0\u6cd5\u62e8\u6253\u3002",
+    ],
+    "designSafetyContacts": [
+      "Safety contacts",
+      "Hubungi keselamatan",
+      "\u5b89\u5168\u8054\u7cfb\u65b9\u5f0f",
+    ],
+    "designDialerNotice": [
+      "No call is placed automatically.",
+      "Tiada panggilan dibuat secara automatik.",
+      "\u4e0d\u4f1a\u81ea\u52a8\u62e8\u6253\u7535\u8bdd\u3002",
+    ],
+    "designImmediateDanger": [
+      "Immediate danger?",
+      "Bahaya segera?",
+      "\u7d27\u6025\u5371\u9669\uff1f",
+    ],
+    "designIncidentDetails": [
+      "Incident details",
+      "Butiran kejadian",
+      "\u4e8b\u4ef6\u8be6\u60c5",
+    ],
+    "designEvidence": [
+      "Evidence \u00b7 optional",
+      "Bukti \u00b7 pilihan",
+      "\u8bc1\u636e \u00b7 \u53ef\u9009",
+    ],
+    "designCheckInbox": [
+      "Check your inbox",
+      "Semak peti masuk anda",
+      "\u8bf7\u67e5\u6536\u90ae\u4ef6",
+    ],
+    "designChoosePassword": [
+      "Choose a new password",
+      "Pilih kata laluan baharu",
+      "\u8bbe\u7f6e\u65b0\u5bc6\u7801",
+    ],
+    "designPasswordMinimum": [
+      "At least 8 characters",
+      "Sekurang-kurangnya 8 aksara",
+      "\u81f3\u5c118\u4e2a\u5b57\u7b26",
+    ],
+    "designReviewUpdates": [
+      "Track status updates in My Reports.",
+      "Ikuti kemas kini status dalam Laporan Saya.",
+      "\u5728\u6211\u7684\u62a5\u544a\u4e2d\u67e5\u770b\u5904\u7406\u8fdb\u5ea6\u3002",
+    ],
+    "designGpsAttached": [
+      "GPS attached",
+      "GPS dilampirkan",
+      "\u5df2\u9644\u52a0GPS",
+    ],
+    "designGpsNotAttached": [
+      "GPS not attached",
+      "GPS tidak dilampirkan",
+      "\u672a\u9644\u52a0GPS",
+    ],
+
+    "reportPhotos": [
+      "Photos (optional)",
+      "Foto (pilihan)",
+      "\u7167\u7247\uff08\u53ef\u9009\uff09",
+    ],
+    "photoRequirements": [
+      "Up to 5 photos \u00b7 JPEG, PNG or WebP \u00b7 10 MB each",
+      "Sehingga 5 foto \u00b7 JPEG, PNG atau WebP \u00b7 10 MB setiap foto",
+      "\u6700\u591a5\u5f20\u7167\u7247 \u00b7 JPEG\u3001PNG\u6216WebP \u00b7 \u6bcf\u5f2010 MB",
+    ],
+    "addPhotos": ["Add photos", "Tambah foto", "\u6dfb\u52a0\u7167\u7247"],
+    "removePhoto": ["Remove photo", "Buang foto", "\u5220\u9664\u7167\u7247"],
+    "photoPicking": [
+      "Selecting photos...",
+      "Memilih foto...",
+      "\u6b63\u5728\u9009\u62e9\u7167\u7247...",
+    ],
+    "photoInvalid": [
+      "Choose a JPEG, PNG or WebP image no larger than 10 MiB.",
+      "Pilih imej JPEG, PNG atau WebP tidak melebihi 10 MiB.",
+      "\u8bf7\u9009\u62e9\u4e0d\u8d85\u8fc710 MiB\u7684JPEG\u3001PNG\u6216WebP\u7167\u7247\u3002",
+    ],
+    "photoLimit": [
+      "You can attach up to 5 photos.",
+      "Anda boleh melampirkan sehingga 5 foto.",
+      "\u6700\u591a\u53ef\u6dfb\u52a05\u5f20\u7167\u7247\u3002",
+    ],
+    "photoPickFailed": [
+      "Photos could not be selected. Please try again.",
+      "Foto tidak dapat dipilih. Sila cuba lagi.",
+      "\u65e0\u6cd5\u9009\u62e9\u7167\u7247\uff0c\u8bf7\u91cd\u8bd5\u3002",
+    ],
+    "reportGps": [
+      "Your current position (optional)",
+      "Kedudukan semasa anda (pilihan)",
+      "\u5f53\u524d\u4f4d\u7f6e\uff08\u53ef\u9009\uff09",
+    ],
+    "reportGpsHint": [
+      "Your current position, separate from the incident location.",
+      "Kedudukan semasa anda, berasingan daripada lokasi kejadian.",
+      "\u60a8\u7684\u5f53\u524d\u4f4d\u7f6e\uff0c\u4e0e\u4e8b\u4ef6\u5730\u70b9\u5206\u5f00\u3002",
+    ],
+    "captureGps": [
+      "Attach current GPS position",
+      "Lampirkan kedudukan GPS semasa",
+      "\u6dfb\u52a0\u5f53\u524dGPS\u4f4d\u7f6e",
+    ],
+    "gpsCapturing": [
+      "Getting GPS position...",
+      "Mendapatkan kedudukan GPS...",
+      "\u6b63\u5728\u83b7\u53d6GPS\u4f4d\u7f6e...",
+    ],
+    "removeGps": [
+      "Remove GPS / submit without it",
+      "Buang GPS / hantar tanpanya",
+      "\u79fb\u9664GPS\u4f4d\u7f6e",
+    ],
+    "gpsDenied": [
+      "Location permission denied. You can submit without GPS.",
+      "Kebenaran lokasi ditolak. Anda boleh menghantar tanpa GPS.",
+      "\u4f4d\u7f6e\u6743\u9650\u88ab\u62d2\u7edd\uff0c\u4ecd\u53ef\u4e0d\u5e26GPS\u63d0\u4ea4\u3002",
+    ],
+    "gpsPermanentlyDenied": [
+      "Location permission is disabled in app settings. GPS is optional.",
+      "Kebenaran lokasi dimatikan dalam tetapan aplikasi. GPS adalah pilihan.",
+      "\u8bf7\u5728\u5e94\u7528\u8bbe\u7f6e\u4e2d\u5f00\u542f\u4f4d\u7f6e\u6743\u9650\uff0cGPS\u4e3a\u53ef\u9009\u9879\u3002",
+    ],
+    "gpsServiceDisabled": [
+      "Device location is switched off. You can submit without GPS.",
+      "Lokasi peranti dimatikan. Anda boleh menghantar tanpa GPS.",
+      "\u8bbe\u5907\u5b9a\u4f4d\u5df2\u5173\u95ed\uff0c\u4ecd\u53ef\u63d0\u4ea4\u62a5\u544a\u3002",
+    ],
+    "gpsUnavailable": [
+      "GPS could not be obtained. Retry or submit without GPS.",
+      "GPS tidak dapat diperoleh. Cuba lagi atau hantar tanpa GPS.",
+      "\u65e0\u6cd5\u83b7\u53d6GPS\uff0c\u53ef\u91cd\u8bd5\u6216\u4e0d\u5e26GPS\u63d0\u4ea4\u3002",
+    ],
+    "gpsMocked": [
+      "Simulated GPS cannot be attached. You can submit without GPS.",
+      "GPS simulasi tidak boleh dilampirkan. Anda boleh menghantar tanpa GPS.",
+      "\u4e0d\u80fd\u6dfb\u52a0\u6a21\u62dfGPS\uff0c\u53ef\u4e0d\u5e26GPS\u63d0\u4ea4\u3002",
+    ],
+    "gpsExpired": [
+      "Your GPS reading is over 5 minutes old. Capture it again or remove it.",
+      "Bacaan GPS melebihi 5 minit. Dapatkan semula atau buangnya.",
+      "GPS\u5b9a\u4f4d\u5df2\u8d85\u8fc75\u5206\u949f\uff0c\u8bf7\u91cd\u65b0\u83b7\u53d6\u6216\u79fb\u9664\u3002",
+    ],
+    "refreshPhotos": [
+      "Refresh photos",
+      "Muat semula foto",
+      "\u5237\u65b0\u7167\u7247",
+    ],
+    "viewPhoto": ["View photo", "Lihat foto", "\u67e5\u770b\u7167\u7247"],
+    "attachmentLoadFailed": [
+      "Photos could not be loaded. Please retry.",
+      "Foto tidak dapat dimuatkan. Sila cuba lagi.",
+      "\u65e0\u6cd5\u52a0\u8f7d\u7167\u7247\uff0c\u8bf7\u91cd\u8bd5\u3002",
+    ],
+    "forgotPassword": [
+      "Forgot password?",
+      "Lupa kata laluan?",
+      "\u5fd8\u8bb0\u5bc6\u7801\uff1f",
+    ],
+    "resetEmailIntro": [
+      "Enter your account email to request a password reset link.",
+      "Masukkan e-mel akaun untuk meminta pautan tetapan semula kata laluan.",
+      "\u8f93\u5165\u8d26\u6237\u90ae\u7bb1\u4ee5\u83b7\u53d6\u5bc6\u7801\u91cd\u7f6e\u94fe\u63a5\u3002",
+    ],
+    "resetEmailSent": [
+      "If the account is eligible, a reset email has been sent. Check your inbox and spam folder.",
+      "Jika akaun layak, e-mel tetapan semula telah dihantar. Semak peti masuk dan folder spam.",
+      "\u5982\u8d26\u6237\u7b26\u5408\u6761\u4ef6\uff0c\u91cd\u7f6e\u90ae\u4ef6\u5df2\u53d1\u9001\u3002\u8bf7\u68c0\u67e5\u6536\u4ef6\u7bb1\u548c\u5783\u573e\u90ae\u4ef6\u3002",
+    ],
+    "recoveryEmailInvalid": [
+      "Enter a valid email address.",
+      "Masukkan alamat e-mel yang sah.",
+      "\u8bf7\u8f93\u5165\u6709\u6548\u90ae\u7bb1\u3002",
+    ],
+    "recoveryRequestFailed": [
+      "The reset request could not be sent. Please try again later.",
+      "Permintaan tetapan semula tidak dapat dihantar. Sila cuba lagi nanti.",
+      "\u65e0\u6cd5\u53d1\u9001\u91cd\u7f6e\u8bf7\u6c42\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002",
+    ],
+    "sendResetEmail": [
+      "Send reset email",
+      "Hantar e-mel tetapan semula",
+      "\u53d1\u9001\u91cd\u7f6e\u90ae\u4ef6",
+    ],
+    "resetPassword": [
+      "Reset password",
+      "Tetapkan semula kata laluan",
+      "\u91cd\u7f6e\u5bc6\u7801",
+    ],
+    "resetPasswordIntro": [
+      "Choose a new password with at least 8 characters.",
+      "Pilih kata laluan baharu sekurang-kurangnya 8 aksara.",
+      "\u8bf7\u8bbe\u7f6e\u81f3\u5c118\u4e2a\u5b57\u7b26\u7684\u65b0\u5bc6\u7801\u3002",
+    ],
+    "confirmNewPassword": [
+      "Confirm new password",
+      "Sahkan kata laluan baharu",
+      "\u786e\u8ba4\u65b0\u5bc6\u7801",
+    ],
+    "recoveryPasswordInvalid": [
+      "Use at least 8 characters.",
+      "Gunakan sekurang-kurangnya 8 aksara.",
+      "\u81f3\u5c11\u9700\u89818\u4e2a\u5b57\u7b26\u3002",
+    ],
+    "recoveryPasswordMismatch": [
+      "Passwords must match.",
+      "Kata laluan mesti sepadan.",
+      "\u4e24\u6b21\u5bc6\u7801\u5fc5\u987b\u76f8\u540c\u3002",
+    ],
+    "passwordResetDone": [
+      "Password updated. Sign in with your new password.",
+      "Kata laluan dikemas kini. Log masuk dengan kata laluan baharu.",
+      "\u5bc6\u7801\u5df2\u66f4\u65b0\uff0c\u8bf7\u4f7f\u7528\u65b0\u5bc6\u7801\u767b\u5f55\u3002",
+    ],
+    "recoveryUpdateFailed": [
+      "The recovery session may have expired, or the update failed. Please retry or request a new reset email.",
+      "Sesi pemulihan mungkin tamat atau kemas kini gagal. Cuba lagi atau minta e-mel tetapan semula baharu.",
+      "\u6062\u590d\u4f1a\u8bdd\u53ef\u80fd\u5df2\u8fc7\u671f\u6216\u66f4\u65b0\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5\u6216\u91cd\u65b0\u8bf7\u6c42\u90ae\u4ef6\u3002",
+    ],
+    "campusMapTitle": [
+      "UTS Campus Map",
+      "Peta Kampus UTS",
+      "UTS\u6821\u56ed\u5730\u56fe",
+    ],
+    "refreshMap": [
+      "Refresh map",
+      "Muat semula peta",
+      "\u5237\u65b0\u5730\u56fe",
+    ],
+    "mapCheckingLocation": [
+      "Checking location access...",
+      "Menyemak akses lokasi...",
+      "\u6b63\u5728\u68c0\u67e5\u4f4d\u7f6e\u6743\u9650...",
+    ],
+    "mapLocationOff": [
+      "Location is switched off. You can still browse campus pins.",
+      "Lokasi dimatikan. Anda masih boleh melihat pin kampus.",
+      "\u5b9a\u4f4d\u5df2\u5173\u95ed\uff0c\u4ecd\u53ef\u67e5\u770b\u6821\u56ed\u6807\u8bb0\u3002",
+    ],
+    "mapLocationDenied": [
+      "Location permission was denied. You can still browse the map.",
+      "Kebenaran lokasi ditolak. Anda masih boleh melihat peta.",
+      "\u4f4d\u7f6e\u6743\u9650\u88ab\u62d2\u7edd\uff0c\u4ecd\u53ef\u6d4f\u89c8\u5730\u56fe\u3002",
+    ],
+    "mapLocationPermanent": [
+      "Enable location permission in app settings to show your position.",
+      "Aktifkan kebenaran lokasi dalam tetapan aplikasi untuk menunjukkan kedudukan anda.",
+      "\u8bf7\u5728\u5e94\u7528\u8bbe\u7f6e\u4e2d\u5f00\u542f\u4f4d\u7f6e\u6743\u9650\u3002",
+    ],
+    "mapLocationUnavailable": [
+      "Your location is unavailable. Campus pins are still available.",
+      "Lokasi anda tidak tersedia. Pin kampus masih boleh dilihat.",
+      "\u65e0\u6cd5\u83b7\u53d6\u5f53\u524d\u4f4d\u7f6e\uff0c\u4ecd\u53ef\u67e5\u770b\u6821\u56ed\u6807\u8bb0\u3002",
+    ],
+    "mapLocationPaused": [
+      "Location updates are paused.",
+      "Kemas kini lokasi dijeda.",
+      "\u4f4d\u7f6e\u66f4\u65b0\u5df2\u6682\u505c\u3002",
+    ],
+    "mapOutsideCampus": [
+      "Not In Campus Area",
+      "Di Luar Kawasan Kampus",
+      "\u4e0d\u5728\u6821\u56ed\u8303\u56f4\u5185",
+    ],
+    "mapLoading": [
+      "Loading campus map...",
+      "Memuatkan peta kampus...",
+      "\u6b63\u5728\u52a0\u8f7d\u6821\u56ed\u5730\u56fe...",
+    ],
+    "mapLoadFailed": [
+      "Campus map data could not be loaded. Please try again.",
+      "Data peta kampus tidak dapat dimuatkan. Sila cuba lagi.",
+      "\u65e0\u6cd5\u52a0\u8f7d\u6821\u56ed\u5730\u56fe\uff0c\u8bf7\u91cd\u8bd5\u3002",
+    ],
+    "mapRefreshFailed": [
+      "Map updates could not be loaded. Showing last loaded data.",
+      "Kemas kini peta tidak dapat dimuatkan. Memaparkan data terakhir.",
+      "\u65e0\u6cd5\u66f4\u65b0\u5730\u56fe\uff0c\u663e\u793a\u4e0a\u6b21\u52a0\u8f7d\u7684\u6570\u636e\u3002",
+    ],
+    "mapNoPins": [
+      "No campus locations are available yet.",
+      "Belum ada lokasi kampus tersedia.",
+      "\u6682\u65e0\u6821\u56ed\u4f4d\u7f6e\u3002",
+    ],
+    "mapShowReports": [
+      "View reports",
+      "Lihat laporan",
+      "\u67e5\u770b\u62a5\u544a",
+    ],
+    "mapReport": ["Report here", "Lapor di sini", "\u5728\u6b64\u62a5\u544a"],
+    "mapNoReports": [
+      "No reports for this section yet.",
+      "Belum ada laporan untuk bahagian ini.",
+      "\u6b64\u533a\u57df\u6682\u65e0\u62a5\u544a\u3002",
+    ],
+    "mapUnsolved": ["Unsolved", "Belum selesai", "\u672a\u89e3\u51b3"],
+    "emergencyServices": [
+      "Malaysia emergency services",
+      "Perkhidmatan kecemasan Malaysia",
+      "\u9a6c\u6765\u897f\u4e9a\u7d27\u6025\u670d\u52a1",
+    ],
+    "emergencyContactDetails": [
+      "Police, fire and ambulance emergency line",
+      "Talian kecemasan polis, bomba dan ambulans",
+      "\u8b66\u5bdf\u3001\u6d88\u9632\u548c\u6025\u6551\u70ed\u7ebf",
+    ],
+    "campusSecurityOffice": [
+      "UTS Maintenance and Security office",
+      "Pejabat Penyelenggaraan dan Keselamatan UTS",
+      "UTS\u7ef4\u62a4\u4e0e\u5b89\u5168\u529e\u516c\u5ba4",
+    ],
+    "campusSafetyOffice": [
+      "UTS Safety, Health and Environment office",
+      "Pejabat Keselamatan, Kesihatan dan Alam Sekitar UTS",
+      "UTS\u5b89\u5168\u3001\u5065\u5eb7\u4e0e\u73af\u5883\u529e\u516c\u5ba4",
+    ],
+    "campusOfficePublished": [
+      "Office contact published by UTS in 2024; not a confirmed 24-hour emergency line.",
+      "Nombor pejabat diterbitkan oleh UTS pada 2024; bukan talian kecemasan 24 jam yang disahkan.",
+      "UTS\u4e8e2024\u5e74\u516c\u5e03\u7684\u529e\u516c\u7535\u8bdd\uff0c\u975e\u5df2\u786e\u8ba4\u768424\u5c0f\u65f6\u7d27\u6025\u70ed\u7ebf\u3002",
+    ],
+    "contactSource": [
+      "Official source",
+      "Sumber rasmi",
+      "\u5b98\u65b9\u6765\u6e90",
+    ],
+    "openDialer": [
+      "Open phone dialer",
+      "Buka pendail telefon",
+      "\u6253\u5f00\u7535\u8bdd\u62e8\u53f7\u754c\u9762",
+    ],
+
+    "reportTitleLabel": [
+      "Incident title",
+      "Tajuk insiden",
+      "\u4e8b\u4ef6\u6807\u9898",
+    ],
+    "reportFormIntro": [
+      "Describe what happened and where. Choose the category that best fits.",
+      "Terangkan kejadian dan lokasinya. Pilih kategori yang sesuai.",
+      "\u8bf7\u63cf\u8ff0\u4e8b\u4ef6\u53ca\u5730\u70b9\uff0c\u5e76\u9009\u62e9\u7c7b\u522b\u3002",
+    ],
+    "reportFieldRequired": [
+      "This field is required.",
+      "Ruangan ini wajib diisi.",
+      "\u6b64\u9879\u4e3a\u5fc5\u586b\u9879\u3002",
+    ],
+    "reportInvalidField": [
+      "Check the length and remove unsupported characters.",
+      "Semak panjang teks dan buang aksara yang tidak disokong.",
+      "\u8bf7\u68c0\u67e5\u957f\u5ea6\u5e76\u5220\u9664\u65e0\u6548\u5b57\u7b26\u3002",
+    ],
+    "confirmReportTitle": [
+      "Submit this report?",
+      "Hantar laporan ini?",
+      "\u63d0\u4ea4\u6b64\u62a5\u544a\uff1f",
+    ],
+    "confirmReportBody": [
+      "Confirm that these details are accurate. Submit this incident only once.",
+      "Pastikan butiran ini tepat. Hantar insiden ini sekali sahaja.",
+      "\u8bf7\u786e\u8ba4\u4fe1\u606f\u51c6\u786e\uff0c\u4ec5\u63d0\u4ea4\u4e00\u6b21\u3002",
+    ],
+    "confirmReportRetry": [
+      "The previous submission may already be saved. Check My Reports first. Submit again only if it is missing.",
+      "Laporan terdahulu mungkin sudah disimpan. Semak Laporan Saya dahulu. Hantar semula hanya jika tiada.",
+      "\u4e0a\u6b21\u63d0\u4ea4\u53ef\u80fd\u5df2\u4fdd\u5b58\u3002\u8bf7\u5148\u68c0\u67e5\u6211\u7684\u62a5\u544a\uff0c\u4ec5\u5728\u672a\u627e\u5230\u65f6\u91cd\u65b0\u63d0\u4ea4\u3002",
+    ],
+    "submitReport": [
+      "Submit report",
+      "Hantar laporan",
+      "\u63d0\u4ea4\u62a5\u544a",
+    ],
+    "reviewSubmitReport": [
+      "Review and submit",
+      "Semak dan hantar",
+      "\u786e\u8ba4\u5e76\u63d0\u4ea4",
+    ],
+    "reportSubmitting": [
+      "Submitting...",
+      "Sedang menghantar...",
+      "\u6b63\u5728\u63d0\u4ea4...",
+    ],
+    "reportSubmitted": [
+      "Report submitted",
+      "Laporan dihantar",
+      "\u62a5\u544a\u5df2\u63d0\u4ea4",
+    ],
+    "reportDone": ["Done", "Selesai", "\u5b8c\u6210"],
+    "reportCategoryLoadFailed": [
+      "Categories could not be loaded. Please retry.",
+      "Kategori tidak dapat dimuatkan. Sila cuba lagi.",
+      "\u65e0\u6cd5\u52a0\u8f7d\u7c7b\u522b\uff0c\u8bf7\u91cd\u8bd5\u3002",
+    ],
+    "reportNoCategories": [
+      "No report categories are available. Please try again later.",
+      "Tiada kategori laporan tersedia. Sila cuba lagi nanti.",
+      "\u6682\u65e0\u53ef\u7528\u7c7b\u522b\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002",
+    ],
+    "reportChangeLocation": [
+      "Use a different location",
+      "Gunakan lokasi lain",
+      "\u4f7f\u7528\u5176\u4ed6\u5730\u70b9",
+    ],
+    "reportSafetyHint": [
+      "In immediate danger, contact emergency services. Avoid unnecessary personal details.",
+      "Jika dalam bahaya segera, hubungi perkhidmatan kecemasan. Elakkan butiran peribadi yang tidak diperlukan.",
+      "\u5982\u6709\u7d27\u6025\u5371\u9669\uff0c\u8bf7\u8054\u7cfb\u7d27\u6025\u670d\u52a1\u3002\u8bf7\u52ff\u63d0\u4f9b\u4e0d\u5fc5\u8981\u7684\u4e2a\u4eba\u4fe1\u606f\u3002",
+    ],
+    "reportSubmissionUnconfirmed": [
+      "We could not confirm submission. Your report may already be saved. Check My Reports before submitting again.",
+      "Penghantaran tidak dapat disahkan. Laporan mungkin sudah disimpan. Semak Laporan Saya sebelum menghantar semula.",
+      "\u65e0\u6cd5\u786e\u8ba4\u63d0\u4ea4\u7ed3\u679c\uff0c\u62a5\u544a\u53ef\u80fd\u5df2\u4fdd\u5b58\u3002\u91cd\u65b0\u63d0\u4ea4\u524d\u8bf7\u68c0\u67e5\u6211\u7684\u62a5\u544a\u3002",
+    ],
+    "discardReportBody": [
+      "Your report draft has not been submitted. Discard it?",
+      "Draf laporan anda belum dihantar. Buang draf ini?",
+      "\u62a5\u544a\u8349\u7a3f\u5c1a\u672a\u63d0\u4ea4\uff0c\u662f\u5426\u653e\u5f03\uff1f",
+    ],
+
+    'communityTab': ["Community", "Komuniti", "\u793e\u533a"],
+    'supportTab': ["Support", "Sokongan", "\u652f\u6301"],
+    'communityAudience': [
+      "Campus community",
+      "Komuniti kampus",
+      "\u6821\u56ed\u793e\u533a",
+    ],
+    'chooseDepartment': [
+      "Choose a department",
+      "Pilih jabatan",
+      "\u9009\u62e9\u90e8\u95e8",
+    ],
+    'chooseDepartmentBody': [
+      "Start a private conversation with the department that can help. For immediate danger, use campus emergency contacts.",
+      "Mulakan perbualan peribadi dengan jabatan yang boleh membantu. Untuk bahaya segera, gunakan talian kecemasan kampus.",
+      "\u9009\u62e9\u90e8\u95e8\uff0c\u5f00\u59cb\u79c1\u4eba\u652f\u6301\u5bf9\u8bdd\u3002\u5982\u6709\u7d27\u6025\u5371\u9669\uff0c\u8bf7\u8054\u7cfb\u7d27\u6025\u670d\u52a1\u3002",
+    ],
+    'privateSupportAudience': [
+      "Private conversation with department admins",
+      "Perbualan peribadi dengan pentadbir jabatan",
+      "\u4e0e\u90e8\u95e8\u7ba1\u7406\u5458\u7684\u79c1\u4eba\u5bf9\u8bdd",
+    ],
+    'facilitiesSupport': ["Facilities", "Kemudahan", "\u8bbe\u65bd"],
+    'cleanerSupport': ["Cleaning", "Pembersihan", "\u6e05\u6d01"],
+    'parkingSupport': ["Parking", "Tempat letak kereta", "\u505c\u8f66"],
+    'securitySupport': ["Security", "Keselamatan", "\u4fdd\u5b89"],
+    'chatConnecting': [
+      'Connecting live updates...',
+      'Menyambung kemas kini langsung...',
+      '正在连接实时更新...',
+    ],
+    'chatLive': [
+      'Live updates connected',
+      'Kemas kini langsung disambungkan',
+      '实时更新已连接',
+    ],
+    'chatLiveInterrupted': [
+      'Live updates interrupted',
+      'Kemas kini langsung terganggu',
+      '实时更新已中断',
+    ],
+    'chatLivePaused': [
+      'Live updates paused',
+      'Kemas kini langsung dijeda',
+      '实时更新已暂停',
+    ],
+    'loadOlderMessages': [
+      "Load older messages",
+      "Muatkan mesej terdahulu",
+      "\u52a0\u8f7d\u8f83\u65e9\u7684\u6d88\u606f",
+    ],
+    'loadingOlderMessages': [
+      "Loading older messages...",
+      "Memuatkan mesej lama...",
+      "\u6b63\u5728\u52a0\u8f7d\u8f83\u65e9\u7684\u6d88\u606f\u2026",
+    ],
+    'retryOlderMessages': [
+      "Could not load older messages \u00b7 Retry",
+      "Tidak dapat memuatkan mesej lama \u00b7 Cuba lagi",
+      "\u65e0\u6cd5\u52a0\u8f7d\u8f83\u65e9\u7684\u6d88\u606f \u00b7 \u91cd\u8bd5",
+    ],
+
+    'refresh': ["Refresh", "Muat semula", "\u5237\u65b0"],
+    'rankingScope': [
+      "Top 20 students \u00b7 Your rank is shown separately",
+      "20 pelajar teratas \u00b7 Kedudukan anda dipaparkan berasingan",
+      "\u524d20\u540d\u5b66\u751f \u00b7 \u60a8\u7684\u6392\u540d\u5355\u72ec\u663e\u793a",
+    ],
+    'parking': ["Parking", "Tempat letak kereta", "\u505c\u8f66"],
+    'security': ["Security", "Keselamatan", "\u4fdd\u5b89"],
+    'displayName': ["Display name", "Nama paparan", "\u663e\u793a\u540d\u79f0"],
+    'authSetupRequired': [
+      "Sign-in is unavailable. Check the app connection settings and restart.",
+      "Log masuk tidak tersedia. Semak tetapan sambungan aplikasi dan mulakan semula.",
+      "\u6682\u65f6\u65e0\u6cd5\u767b\u5f55\uff0c\u8bf7\u68c0\u67e5\u5e94\u7528\u8fde\u63a5\u8bbe\u7f6e\u5e76\u91cd\u65b0\u542f\u52a8\u3002",
+    ],
+    'authConfirmEmail': [
+      "Confirm your email before signing in.",
+      "Sahkan e-mel sebelum log masuk.",
+      "\u8bf7\u5148\u786e\u8ba4\u60a8\u7684\u90ae\u7bb1\uff0c\u518d\u767b\u5f55\u3002",
+    ],
+    'authInvalidCredentials': [
+      "Email or password is incorrect.",
+      "E-mel atau kata laluan tidak betul.",
+      "\u90ae\u7bb1\u6216\u5bc6\u7801\u4e0d\u6b63\u786e\u3002",
+    ],
+    'authRateLimited': [
+      "Too many attempts. Please try again later.",
+      "Terlalu banyak cubaan. Cuba lagi kemudian.",
+      "\u5c1d\u8bd5\u6b21\u6570\u8fc7\u591a\uff0c\u8bf7\u7a0d\u540e\u518d\u8bd5\u3002",
+    ],
+    'authProfileMissing': [
+      "Your account profile is unavailable. Please contact campus support.",
+      "Profil akaun tidak tersedia. Hubungi sokongan kampus.",
+      "\u65e0\u6cd5\u83b7\u53d6\u8d26\u6237\u8d44\u6599\uff0c\u8bf7\u8054\u7cfb\u6821\u56ed\u652f\u6301\u3002",
+    ],
+    'studentAccountRequired': [
+      "Please use a student account for this app.",
+      "Sila gunakan akaun pelajar untuk aplikasi ini.",
+      "\u8bf7\u4f7f\u7528\u5b66\u751f\u8d26\u6237\u767b\u5f55\u6b64\u5e94\u7528\u3002",
+    ],
+    'signupFailed': [
+      "Could not create your account. Check your connection and try again.",
+      "Akaun tidak dapat dicipta. Semak sambungan dan cuba lagi.",
+      "\u65e0\u6cd5\u521b\u5efa\u8d26\u6237\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u8fde\u63a5\u540e\u91cd\u8bd5\u3002",
+    ],
+    'emailHint': [
+      "Enter your email address",
+      "Masukkan alamat e-mel",
+      "\u8f93\u5165\u60a8\u7684\u90ae\u7bb1\u5730\u5740",
+    ],
+    'emailInvalid': [
+      "Enter a valid email address.",
+      "Masukkan alamat e-mel yang sah.",
+      "\u8bf7\u8f93\u5165\u6709\u6548\u7684\u90ae\u7bb1\u5730\u5740\u3002",
+    ],
+    'createStudentAccount': [
+      "Create a student account",
+      "Cipta akaun pelajar",
+      "\u521b\u5efa\u5b66\u751f\u8d26\u6237",
+    ],
+    'signUp': ["Create account", "Cipta akaun", "\u521b\u5efa\u8d26\u6237"],
+    'signingUp': [
+      "Creating account...",
+      "Mencipta akaun...",
+      "\u6b63\u5728\u521b\u5efa\u8d26\u6237\u2026",
+    ],
+    'publicAlias': [
+      "Public alias",
+      "Nama samaran awam",
+      "\u516c\u5f00\u6635\u79f0",
+    ],
+    'publicAliasHint': [
+      "Choose a nickname. Avoid student IDs or personal details.",
+      "Pilih nama samaran. Elakkan ID pelajar atau butiran peribadi.",
+      "\u9009\u62e9\u6635\u79f0\uff0c\u907f\u514d\u4f7f\u7528\u5b66\u53f7\u6216\u4e2a\u4eba\u4fe1\u606f\u3002",
+    ],
+    'confirmPassword': [
+      "Confirm password",
+      "Sahkan kata laluan",
+      "\u786e\u8ba4\u5bc6\u7801",
+    ],
+    'passwordMismatch': [
+      "Passwords must match.",
+      "Kata laluan mesti sepadan.",
+      "\u4e24\u6b21\u8f93\u5165\u7684\u5bc6\u7801\u5fc5\u987b\u4e00\u81f4\u3002",
+    ],
+    'passwordTooShort': [
+      "Use at least 8 characters.",
+      "Gunakan sekurang-kurangnya 8 aksara.",
+      "\u5bc6\u7801\u81f3\u5c11\u9700\u89818\u4e2a\u5b57\u7b26\u3002",
+    ],
+    'confirmationTitle': [
+      "Check your email",
+      "Semak e-mel anda",
+      "\u8bf7\u67e5\u6536\u90ae\u4ef6",
+    ],
+    'confirmationBody': [
+      "If this address is eligible, a confirmation email will arrive. Open its link, then return here to sign in. If you already have an account, sign in instead.",
+      "Jika alamat ini layak, e-mel pengesahan akan dihantar. Buka pautannya, kemudian kembali untuk log masuk. Jika sudah mempunyai akaun, terus log masuk.",
+      "\u5982\u679c\u8be5\u90ae\u7bb1\u7b26\u5408\u6ce8\u518c\u6761\u4ef6\uff0c\u60a8\u5c06\u6536\u5230\u786e\u8ba4\u94fe\u63a5\u3002\u8bf7\u67e5\u6536\u90ae\u4ef6\u5e76\u6309\u7167\u63d0\u793a\u64cd\u4f5c\u3002",
+    ],
+    'backToLogin': [
+      "Back to sign in",
+      "Kembali ke log masuk",
+      "\u8fd4\u56de\u767b\u5f55",
+    ],
+    'restoringSession': [
+      "Restoring session...",
+      "Memulihkan sesi...",
+      "\u6b63\u5728\u6062\u590d\u767b\u5f55\u72b6\u6001\u2026",
+    ],
+    'sessionRestoreFailed': [
+      "Could not restore your session. Check your connection and retry.",
+      "Sesi tidak dapat dipulihkan. Semak sambungan dan cuba lagi.",
+      "\u65e0\u6cd5\u6062\u590d\u767b\u5f55\u72b6\u6001\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u8fde\u63a5\u540e\u91cd\u8bd5\u3002",
+    ],
+    'authFeaturePending': [
+      "This page is not connected yet. Your account is signed in.",
+      "Halaman ini belum disambungkan. Akaun anda telah dilog masuk.",
+      "\u6b64\u9875\u9762\u5c1a\u672a\u8fde\u63a5\uff0c\u60a8\u7684\u8d26\u6237\u5df2\u767b\u5f55\u3002",
+    ],
+    'fieldRequired': [
+      "Please enter a valid value.",
+      "Sila masukkan nilai yang sah.",
+      "\u8bf7\u8f93\u5165\u6709\u6548\u7684\u5185\u5bb9\u3002",
+    ],
+
     'campusTagline': [
       'A safer campus, together.',
       'Kampus lebih selamat, bersama.',
@@ -93,14 +827,14 @@ class CampusStrings {
     ],
     'loginWelcome': ['Welcome back', 'Selamat kembali', '欢迎回来'],
     'loginCaption': [
-      'Sign in to your campus account',
-      'Log masuk ke akaun kampus anda',
-      '登录您的校园账户',
+      "Sign in to your campus account.",
+      "Log masuk ke akaun kampus anda.",
+      "\u767b\u5f55\u60a8\u7684\u6821\u56ed\u8d26\u6237\u3002",
     ],
     'languageIntro': [
-      'Make CampusSafe yours',
-      'Sesuaikan CampusSafe anda',
-      '设置您的 CampusSafe',
+      "Choose your app language",
+      "Pilih bahasa aplikasi",
+      "\u9009\u62e9\u5e94\u7528\u8bed\u8a00",
     ],
     'languageIntroBody': [
       'Choose your preferred language.',
@@ -177,9 +911,9 @@ class CampusStrings {
     ],
     'referenceResolved': ["resolved", "Diselesaikan", "\u5df2\u89e3\u51b3"],
     'referenceFormula': [
-      "Resolved / submitted x 100",
-      "Diselesaikan \u00f7 berjaya dihantar \u00d7 100. Laporan ditolak dikira; draf dan kegagalan teknikal dikecualikan.",
-      "\u5df2\u89e3\u51b3 \u00f7 \u6210\u529f\u63d0\u4ea4 \u00d7 100\u3002\u5305\u542b\u5df2\u62d2\u7edd\u62a5\u544a\uff0c\u4e0d\u5305\u542b\u8349\u7a3f\u548c\u6280\u672f\u6027\u63d0\u4ea4\u5931\u8d25\u3002",
+      "Resolved \u00f7 submitted \u00d7 100",
+      "Diselesaikan \u00f7 dihantar \u00d7 100",
+      "\u5df2\u89e3\u51b3 \u00f7 \u5df2\u63d0\u4ea4 \u00d7 100",
     ],
     'referenceRules': ['Rules', 'Peraturan', '规则'],
     'referenceViewReports': [
@@ -329,6 +1063,27 @@ class CampusStrings {
     ],
     'saveProfile': ['Save profile', 'Simpan profil', '保存个人资料'],
     'profileUpdated': ['Profile updated', 'Profil dikemas kini', '个人资料已更新'],
+    'openCampusMap': ['Open campus map', 'Buka peta kampus', '打开校园地图'],
+    'campusMapFullScreen': [
+      'View campus locations on a full-screen map',
+      'Lihat lokasi kampus pada peta skrin penuh',
+      '全屏查看校园位置',
+    ],
+    'profileConnectionRequired': [
+      'Profile updates are not connected. Please try again later.',
+      'Kemas kini profil belum disambungkan. Sila cuba lagi nanti.',
+      '个人资料更新尚未连接，请稍后重试。',
+    ],
+    'profileDeviceSaveError': [
+      'Your account name is up to date, but device details could not be saved. Please retry.',
+      'Nama akaun anda terkini, tetapi butiran peranti tidak dapat disimpan. Sila cuba lagi.',
+      '账户名称已是最新，但无法保存本机详细信息。请重试。',
+    ],
+    'profileLocalDetail': [
+      "Saved on this device",
+      "Disimpan pada peranti ini",
+      "\u4fdd\u5b58\u5728\u6b64\u8bbe\u5907\u4e0a",
+    ],
     'profileSaveError': [
       'Could not save your profile. Please try again.',
       'Tidak dapat menyimpan profil. Sila cuba lagi.',
@@ -367,7 +1122,11 @@ class CampusStrings {
       '事件报告功能尚未连接。',
     ],
     'getHelp': ['Get help', 'Dapatkan bantuan', '寻求帮助'],
-    'helpTitle': ['Safety support', 'Sokongan keselamatan', '安全支持'],
+    'helpTitle': [
+      'Emergency help',
+      'Bantuan kecemasan',
+      '\u7d27\u6025\u6c42\u52a9',
+    ],
     'helpBody': [
       'In immediate danger, move to a safer place if you can and contact local emergency services. CampusSafe chat and incident reports are not emergency response channels.',
       'Jika dalam bahaya segera, pergi ke tempat lebih selamat jika boleh dan hubungi perkhidmatan kecemasan tempatan. Sembang dan laporan CampusSafe bukan saluran respons kecemasan.',
@@ -518,11 +1277,7 @@ class CampusStrings {
     'rejected': ['Rejected', 'Ditolak', '已拒绝'],
     'failed': ['Failed to Submit', 'Gagal Dihantar', '提交失败'],
     'draft': ['Draft', 'Draf', '草稿'],
-    'resolution': [
-      'Resolution of your reports',
-      'Penyelesaian laporan anda',
-      '您的报告解决率',
-    ],
+    'resolution': ["Resolution", "Penyelesaian", "\u89e3\u51b3\u7387"],
     'resolutionFormula': [
       'Resolved ÷ successfully submitted × 100. Rejected reports are included; drafts and technical failures are excluded.',
       'Diselesaikan ÷ berjaya dihantar × 100. Laporan ditolak dikira; draf dan kegagalan teknikal dikecualikan.',
@@ -715,9 +1470,9 @@ class CampusStrings {
     ],
     'noRanking': ['No rankings yet', 'Belum ada kedudukan', '暂无排名'],
     'noRankingBody': [
-      'Verified contributions will appear here when provided by the campus service.',
-      'Sumbangan disahkan akan muncul apabila disediakan oleh perkhidmatan kampus.',
-      '校园服务提供核实贡献后将在此显示。',
+      "Verified contributions will appear here.",
+      "Sumbangan yang disahkan akan dipaparkan di sini.",
+      "\u7ecf\u8fc7\u6838\u5b9e\u7684\u8d21\u732e\u5c06\u663e\u793a\u5728\u6b64\u5904\u3002",
     ],
     'loadingRanking': ['Loading rankings', 'Memuatkan kedudukan', '正在加载排名'],
     'preferences': ['YOUR PREFERENCES', 'PILIHAN ANDA', '您的偏好'],

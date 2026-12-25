@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
+import '../../../app/app_theme.dart';
 import '../../../app/locale_controller.dart';
 import '../models/chat_message_ui_model.dart';
 
@@ -21,84 +23,138 @@ class ChatMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) => Align(
-        alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: constraints.maxWidth * .82),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: grouped ? 8 : 18),
-            child: Column(
-              crossAxisAlignment: isMine
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+    final scheme = theme.colorScheme;
+    final admin = message.role == ChatSenderRole.departmentAdmin;
+    final initials = message.senderAlias
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => String.fromCharCode(part.runes.first))
+        .join()
+        .toUpperCase();
+    final foreground = isMine ? Colors.white : scheme.onSurface;
+    final metadata = isMine
+        ? Colors.white.withValues(alpha: .85)
+        : scheme.onSurfaceVariant;
+
+    Widget messageBody() => Column(
+      crossAxisAlignment: isMine
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!grouped) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (!grouped)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 6,
-                      right: 6,
-                      bottom: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (message.role == ChatSenderRole.departmentAdmin) ...[
-                          Icon(
-                            Icons.verified_user_outlined,
-                            size: 13,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Flexible(
-                          child: Text(
-                            isMine ? s.t('you') : message.senderAlias,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                GestureDetector(
-                  onLongPress: () => _showMessageActions(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMine ? scheme.primaryContainer : scheme.surface,
-                      border: isMine
-                          ? null
-                          : Border.all(
-                              color:
-                                  message.role == ChatSenderRole.departmentAdmin
-                                  ? scheme.primary
-                                  : scheme.outlineVariant,
-                            ),
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(12),
-                        topRight: const Radius.circular(12),
-                        bottomLeft: Radius.circular(isMine ? 12 : 3),
-                        bottomRight: Radius.circular(isMine ? 3 : 12),
-                      ),
-                    ),
-                    child: SelectableText(
-                      message.text,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
-                    ),
+                Text(
+                  isMine ? s.t('you') : message.senderAlias,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 5, right: 5),
-                  child: Row(
+                if (admin && !isMine)
+                  Container(
+                    key: ValueKey('chat-admin-label-${message.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: scheme.primary),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      s.t('designAdminRole'),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+        ],
+        Semantics(
+          onLongPress: () => _showMessageActions(context),
+          customSemanticsActions: {
+            CustomSemanticsAction(label: s.t('reportMessage')): onReport,
+            if (!isMine && onBlock != null)
+              CustomSemanticsAction(label: s.t('blockSender')): onBlock!,
+          },
+          child: GestureDetector(
+            onLongPress: () => _showMessageActions(context),
+            child: Container(
+              key: ValueKey('chat-bubble-${message.id}'),
+              padding: const EdgeInsets.fromLTRB(12, 9, 12, 6),
+              decoration: BoxDecoration(
+                color: isMine
+                    ? CampusColors.primary
+                    : admin
+                    ? scheme.surface
+                    : scheme.surfaceContainerLow,
+                border: admin && !isMine
+                    ? Border.all(color: scheme.primary.withValues(alpha: .35))
+                    : null,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(12),
+                  topRight: const Radius.circular(12),
+                  bottomLeft: Radius.circular(isMine ? 12 : 3),
+                  bottomRight: Radius.circular(isMine ? 3 : 12),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: 1,
+                    child: SelectableText(
+                      message.text,
+                      contextMenuBuilder: (context, editable) =>
+                          AdaptiveTextSelectionToolbar.buttonItems(
+                            anchors: editable.contextMenuAnchors,
+                            buttonItems: [
+                              ContextMenuButtonItem(
+                                label: s.t('reportMessage'),
+                                onPressed: () {
+                                  _dismissSelection(editable);
+                                  onReport();
+                                },
+                              ),
+                              if (!isMine && onBlock != null)
+                                ContextMenuButtonItem(
+                                  label: s.t('blockSender'),
+                                  onPressed: () {
+                                    _dismissSelection(editable);
+                                    onBlock!();
+                                  },
+                                ),
+                              ...editable.contextMenuButtonItems,
+                            ],
+                          ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.4,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
                     mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Text(
                         MaterialLocalizations.of(context).formatTimeOfDay(
@@ -108,7 +164,7 @@ class ChatMessageBubble extends StatelessWidget {
                         ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 10,
-                          color: scheme.onSurfaceVariant,
+                          color: metadata,
                         ),
                       ),
                       if (message.delivery == MessageDelivery.demoLocal) ...[
@@ -117,20 +173,80 @@ class ChatMessageBubble extends StatelessWidget {
                           message: s.t('localOnly'),
                           child: Icon(
                             Icons.phone_android_outlined,
-                            size: 11,
-                            color: scheme.onSurfaceVariant,
+                            size: 10,
+                            color: metadata,
                           ),
                         ),
                       ],
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+          ),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: EdgeInsets.only(bottom: grouped ? 8 : 18),
+        child: Align(
+          alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth * (isMine ? .82 : .94),
+            ),
+            child: isMine
+                ? messageBody()
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (grouped)
+                        const SizedBox(width: 36)
+                      else
+                        ExcludeSemantics(
+                          child: CircleAvatar(
+                            key: ValueKey('chat-avatar-${message.id}'),
+                            radius: 18,
+                            backgroundColor: admin
+                                ? CampusColors.primary
+                                : scheme.primaryContainer,
+                            foregroundColor: admin
+                                ? Colors.white
+                                : scheme.primary,
+                            child: admin
+                                ? const Icon(Icons.shield_outlined, size: 21)
+                                : Text(
+                                    initials.isEmpty ? '?' : initials,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: scheme.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      Expanded(child: messageBody()),
+                    ],
+                  ),
           ),
         ),
       ),
     );
+  }
+
+  void _dismissSelection(EditableTextState editable) {
+    editable.hideToolbar();
+    final value = editable.textEditingValue;
+    editable.userUpdateTextEditingValue(
+      value.copyWith(
+        selection: TextSelection.collapsed(offset: value.selection.end),
+      ),
+      SelectionChangedCause.toolbar,
+    );
+    editable.widget.focusNode.unfocus();
   }
 
   void _showMessageActions(BuildContext context) {

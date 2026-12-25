@@ -22,35 +22,7 @@ class LanguageSettingsPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                CampusPanel(
-                  color: scheme.primaryContainer,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.language_outlined,
-                        size: 34,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.t('languageIntro'),
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              s.t('languageIntroBody'),
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                Text(s.t('languageIntro'), style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 20),
                 CampusPanel(
                   padding: const EdgeInsets.all(8),
@@ -80,7 +52,6 @@ class LanguageSettingsPage extends StatelessWidget {
                                 vertical: 8,
                               ),
                               title: Text(language.$2),
-                              subtitle: Text(language.$3),
                               trailing: Icon(
                                 controller.locale.languageCode == language.$1
                                     ? Icons.check_circle
@@ -127,7 +98,7 @@ class LanguageSettingsPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(s.t('languageFooter'), style: theme.textTheme.bodySmall),
+
                 if (controller.saving) const LinearProgressIndicator(),
               ],
             ),

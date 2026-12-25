@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 
@@ -10,22 +12,26 @@ class MyReportsViewModel extends ChangeNotifier {
     required this.currentStudentId,
     required List<ReportUiModel> reports,
     this.loadReports,
-    this.lastUpdated,
+    DateTime? lastUpdated,
     this.offline = false,
     bool initialLoading = false,
     bool initialError = false,
-  }) : _reports = List.of(reports),
+  }) : _lastUpdated = lastUpdated,
+       _reports = List.of(reports),
        _loading = initialLoading,
        _hasError = initialError;
 
   final String currentStudentId;
-  final DateTime? lastUpdated;
+  DateTime? _lastUpdated;
+  DateTime? get lastUpdated => _lastUpdated;
   final bool offline;
   final Future<List<ReportUiModel>> Function()? loadReports;
   List<ReportUiModel> _reports;
   bool _loading;
   bool _hasError;
   bool _disposed = false;
+  bool _refreshRequested = false;
+  final _confirmedDuringRead = <String, ReportUiModel>{};
   ReportStatus? _status;
   String? _category;
   String _query = '';
@@ -63,7 +69,7 @@ class MyReportsViewModel extends ChangeNotifier {
 
   List<ReportUiModel> get visibleReports {
     final result = _reports.where((r) {
-      // Defense in depth for the prototype; backend authorization is still required.
+      // Defense in depth; backend authorization is still required.
       if (r.studentId != currentStudentId) return false;
       if (_query.trim().isNotEmpty &&
           !('${r.id} ${r.title}'.toLowerCase().contains(
@@ -143,20 +149,55 @@ class MyReportsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Add only server-confirmed records. A history read started before submission
+  /// must not overwrite the new record when its stale response finishes.
+  void addSubmittedReport(ReportUiModel report) {
+    if (_disposed ||
+        report.studentId != currentStudentId ||
+        report.submissionState != SubmissionState.submitted) {
+      return;
+    }
+    final key = report.databaseId ?? report.id;
+    if (_loading) _confirmedDuringRead[key] = report;
+    _reports = [
+      for (final old in _reports)
+        if ((old.databaseId ?? old.id) != key) old,
+      report,
+    ];
+    notifyListeners();
+  }
+
   Future<void> refresh() async {
-    if (loadReports == null || _loading) return;
+    if (_disposed || loadReports == null) return;
+    if (_loading) {
+      _refreshRequested = true;
+      return;
+    }
+    _confirmedDuringRead.clear();
     _loading = true;
     _hasError = false;
     notifyListeners();
     try {
       final records = await loadReports!();
-      if (!_disposed) _reports = List.of(records);
+      if (!_disposed) {
+        _reports = {
+          for (final record in records)
+            (record.databaseId ?? record.id): record,
+          ..._confirmedDuringRead,
+        }.values.toList();
+        _lastUpdated = DateTime.now();
+      }
     } catch (_) {
       if (!_disposed) _hasError = true;
     } finally {
       if (!_disposed) {
         _loading = false;
+        _confirmedDuringRead.clear();
         notifyListeners();
+        if (_refreshRequested) {
+          _refreshRequested = false;
+          unawaited(refresh());
+        }
       }
     }
   }

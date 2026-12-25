@@ -21,11 +21,11 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
         seedColor: CampusColors.mint,
         primary: dark ? CampusColors.mint : CampusColors.primary,
         secondary: dark ? const Color(0xFFB9CCC0) : CampusColors.primary,
-        surface: dark ? const Color(0xFF202923) : CampusColors.surface,
+        surface: dark ? const Color(0xFF1D2C25) : CampusColors.surface,
       ).copyWith(
         onPrimary: dark ? const Color(0xFF163B2B) : CampusColors.surface,
         primaryContainer: dark
-            ? const Color(0xFF334A3C)
+            ? const Color(0xFF244437)
             : CampusColors.mintSoft,
         onPrimaryContainer: dark ? const Color(0xFFE0EDE2) : CampusColors.ink,
         secondaryContainer: dark ? const Color(0xFF3C5547) : CampusColors.mint,
@@ -61,16 +61,16 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
     fontFamily: 'LibreFranklin',
     brightness: brightness,
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF171F19)
+        ? const Color(0xFF141F1B)
         : CampusColors.background,
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? const Color(0xFF171F19) : CampusColors.background,
+      backgroundColor: dark ? const Color(0xFF141F1B) : CampusColors.background,
       foregroundColor: scheme.onSurface,
       centerTitle: false,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
         fontFamily: 'LibreFranklin',
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
       ),
@@ -82,7 +82,7 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
         height: 1.2,
       ),
       headlineSmall: text.headlineSmall?.copyWith(
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: FontWeight.w700,
         height: 1.25,
       ),
@@ -95,16 +95,16 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
         fontWeight: FontWeight.w600,
       ),
       titleSmall: text.titleSmall?.copyWith(
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
-      bodyLarge: text.bodyLarge?.copyWith(fontSize: 13, height: 1.4),
-      bodyMedium: text.bodyMedium?.copyWith(fontSize: 13, height: 1.4),
-      bodySmall: text.bodySmall?.copyWith(fontSize: 11, height: 1.4),
+      bodyLarge: text.bodyLarge?.copyWith(fontSize: 14, height: 1.4),
+      bodyMedium: text.bodyMedium?.copyWith(fontSize: 14, height: 1.4),
+      bodySmall: text.bodySmall?.copyWith(fontSize: 12, height: 1.4),
     ),
     cardTheme: CardThemeData(
       color: scheme.surface,
-      elevation: 1,
+      elevation: 0,
       shadowColor: Colors.black.withValues(alpha: .06),
       surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
@@ -129,7 +129,7 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: dark ? scheme.surface : CampusColors.background,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: Colors.transparent,
+      indicatorColor: scheme.primaryContainer,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           color: states.contains(WidgetState.selected)
@@ -140,7 +140,7 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontFamily: 'LibreFranklin',
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w700
               : FontWeight.w500,
@@ -166,10 +166,34 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
       iconColor: scheme.primary,
       minLeadingWidth: 24,
       titleTextStyle: text.bodyMedium?.copyWith(
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: FontWeight.w600,
         color: scheme.onSurface,
       ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      titleTextStyle: text.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: text.bodyMedium?.copyWith(fontSize: 14, height: 1.5),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
   );
@@ -180,7 +204,7 @@ class StudentHeading extends StatelessWidget {
     super.key,
     this.eyebrow = '',
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
   });
   final String eyebrow;
   final String title;
@@ -203,12 +227,15 @@ class StudentHeading extends StatelessWidget {
           const SizedBox(height: 8),
         ],
         Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 6),
-        Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     ),
   );
@@ -247,8 +274,10 @@ class StudentStatePanel extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+          ],
           if (action != null && onAction != null) ...[
             const SizedBox(height: 16),
             OutlinedButton(onPressed: onAction, child: Text(action!)),
@@ -259,7 +288,7 @@ class StudentStatePanel extends StatelessWidget {
   );
 }
 
-/// Underlined tabs remain scrollable with translated labels or enlarged text.
+/// Segmented controls expand when possible and scroll with enlarged text.
 class CampusTabs<T> extends StatelessWidget {
   const CampusTabs({
     super.key,
@@ -277,46 +306,181 @@ class CampusTabs<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scroll =
+            MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+            constraints.maxWidth < values.length * 108;
+        Widget item(int i) => Semantics(
+          selected: selected == values[i],
+          child: TextButton(
+            key: keys?[i],
+            onPressed: () => onSelected(values[i]),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(96, 48),
+              backgroundColor: selected == values[i]
+                  ? theme.colorScheme.primaryContainer
+                  : Colors.transparent,
+              foregroundColor: selected == values[i]
+                  ? theme.colorScheme.onPrimaryContainer
+                  : theme.colorScheme.onSurfaceVariant,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              textStyle: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: selected == values[i]
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              ),
+            ),
+            child: Text(labels[i], textAlign: TextAlign.center),
+          ),
+        );
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: scroll
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [for (var i = 0; i < values.length; i++) item(i)],
+                  ),
+                )
+              : Row(
+                  children: [
+                    for (var i = 0; i < values.length; i++)
+                      Expanded(child: item(i)),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// A single, accessible sheet treatment for lists and informational content.
+Future<T?> showCampusSheet<T>({
+  required BuildContext context,
+  required String title,
+  required Widget child,
+  Widget? footer,
+}) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 640),
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .85,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(sheetContext).textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(sheetContext)
+                          .closeButtonTooltip,
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: child,
+                ),
+              ),
+              if (footer != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: footer,
+                ),
+            ],
+          ),
         ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
+    ),
+  );
+}
+
+/// Static loading placeholders avoid unnecessary animation on slower devices.
+class CampusLoadingRows extends StatelessWidget {
+  const CampusLoadingRows({super.key, required this.label});
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget bar(double width) => FractionallySizedBox(
+      widthFactor: width,
+      alignment: Alignment.centerLeft,
+      child: Container(
+        height: 10,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(5),
+        ),
+      ),
+    );
+    return Semantics(
+      label: label,
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: Column(
           children: [
-            for (var i = 0; i < values.length; i++)
-              Semantics(
-                selected: selected == values[i],
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: selected == values[i]
-                            ? theme.colorScheme.primary
-                            : Colors.transparent,
-                        width: 3,
+            for (var i = 0; i < 3; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: CampusPanel(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
-                    ),
-                  ),
-                  child: TextButton(
-                    key: keys?[i],
-                    onPressed: () => onSelected(values[i]),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(96, 48),
-                      foregroundColor: selected == values[i]
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                      shape: const RoundedRectangleBorder(),
-                      textStyle: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: selected == values[i]
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            bar(i == 1 ? 0.6 : 0.8),
+                            const SizedBox(height: 10),
+                            bar(.45),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Text(labels[i]),
+                    ],
                   ),
                 ),
               ),
@@ -328,21 +492,24 @@ class CampusTabs<T> extends StatelessWidget {
 }
 
 class CampusBrand extends StatelessWidget {
-  const CampusBrand({super.key});
+  const CampusBrand({super.key, this.showMark = true});
+  final bool showMark;
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(
-        Icons.verified_user_outlined,
-        size: 23,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      const SizedBox(width: 9),
+      if (showMark) ...[
+        Icon(
+          Icons.verified_user_outlined,
+          size: 23,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(width: 9),
+      ],
       Flexible(
         child: Text(
           'CampusSafe',
-          style: Theme.of(context).textTheme.titleMedium
+          style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
@@ -368,13 +535,6 @@ class CampusPanel extends StatelessWidget {
       color: color ?? Theme.of(context).colorScheme.surface,
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       borderRadius: BorderRadius.circular(14),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .025),
-          blurRadius: 10,
-          offset: const Offset(0, 3),
-        ),
-      ],
     ),
     child: Material(type: MaterialType.transparency, child: child),
   );

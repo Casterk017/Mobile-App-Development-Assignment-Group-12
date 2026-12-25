@@ -1,11 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
-import '../../../app/app_theme.dart';
+import '../widgets/auth_components.dart';
+import '../../../app/student_auth.dart';
 
 /// UI only. Successful authentication and session management belong to the host.
 class SignInPage extends StatefulWidget {
-  const SignInPage({super.key, this.onSignIn, this.onPreview});
+  const SignInPage({
+    super.key,
+    this.onSignIn,
+    this.onPreview,
+    this.emailOnly = false,
+    this.onCreateAccount,
+    this.onForgotPassword,
+    this.connectionUnavailable = false,
+  });
+  final bool emailOnly;
+  final bool connectionUnavailable;
+  final VoidCallback? onCreateAccount;
+  final VoidCallback? onForgotPassword;
   final Future<void> Function(String identifier, String password)? onSignIn;
   final VoidCallback? onPreview;
   @override
@@ -41,8 +54,8 @@ class _SignInPageState extends State<SignInPage> {
     try {
       await widget.onSignIn!(_identifier.text.trim(), _password.text);
       if (mounted) _password.clear();
-    } catch (_) {
-      if (mounted) setState(() => _errorKey = 'signInFailed');
+    } catch (error) {
+      if (mounted) setState(() => _errorKey = authErrorKey(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -52,6 +65,16 @@ class _SignInPageState extends State<SignInPage> {
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
     final theme = Theme.of(context);
+    // Spread spare height across the header and card rather than leaving it
+    // below the form. Compact screens and the open keyboard keep tight spacing.
+    final extraSpace =
+        ((MediaQuery.sizeOf(context).height -
+                MediaQuery.paddingOf(context).vertical -
+                MediaQuery.viewInsetsOf(context).bottom -
+                640)
+            .clamp(0.0, 160.0)
+            .toDouble()) /
+        2;
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -64,204 +87,238 @@ class _SignInPageState extends State<SignInPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(28, 48, 28, 52),
-                      color: CampusColors.primary,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.verified_user_outlined,
-                                size: 34,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'CampusSafe',
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            s.t('campusTagline'),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+                    AuthHero(
+                      title: s.t('loginWelcome'),
+                      caption: s.t('authSignInCaption'),
+                      extraPadding: extraSpace,
                     ),
                     Transform.translate(
-                      offset: const Offset(0, -20),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(24),
-                          ),
-                        ),
+                      offset: const Offset(0, -16),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              s.t('loginWelcome'),
-                              style: theme.textTheme.headlineMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              s.t('loginCaption'),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            AuthCard(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 20 + extraSpace / 4,
                               ),
-                            ),
-                            const SizedBox(height: 28),
-                            AutofillGroup(
-                              child: Form(
-                                key: _form,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          s.t('loginIdentifier'),
-                                          style: theme.textTheme.titleSmall,
+                              child: AutofillGroup(
+                                child: Form(
+                                  key: _form,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      AuthField(
+                                        label: s.t(
+                                          widget.emailOnly
+                                              ? 'authEmailLabel'
+                                              : 'loginIdentifier',
                                         ),
-                                        const SizedBox(height: 8),
-                                        Semantics(
-                                          label: s.t('loginIdentifier'),
-                                          child: TextFormField(
-                                            key: const ValueKey(
-                                              'login-identifier',
-                                            ),
-                                            controller: _identifier,
-                                            enabled: !_busy,
-                                            autofillHints: const [
-                                              AutofillHints.username,
-                                            ],
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            autocorrect: false,
-                                            maxLength: 254,
-                                            decoration: InputDecoration(
-                                              hintText: s.t('identifierHint'),
-                                              prefixIcon: const Icon(
-                                                Icons.mail_outline,
-                                              ),
-                                              counterText: '',
-                                            ),
-                                            validator: (value) =>
-                                                value == null ||
-                                                    value.trim().isEmpty
-                                                ? s.t('identifierRequired')
+                                        child: TextFormField(
+                                          key: const ValueKey(
+                                            'login-identifier',
+                                          ),
+                                          controller: _identifier,
+                                          enabled: !_busy,
+                                          keyboardType: widget.emailOnly
+                                              ? TextInputType.emailAddress
+                                              : TextInputType.text,
+                                          autofillHints: [
+                                            widget.emailOnly
+                                                ? AutofillHints.email
+                                                : AutofillHints.username,
+                                          ],
+                                          textInputAction: TextInputAction.next,
+                                          autocorrect: false,
+                                          maxLength: 254,
+                                          decoration: authInput(
+                                            context,
+                                            icon: Icons.mail_outline,
+                                            hint: widget.emailOnly
+                                                ? 'studentid@student.uts.edu.my'
                                                 : null,
                                           ),
+                                          validator: (value) =>
+                                              value == null ||
+                                                  value.trim().isEmpty
+                                              ? s.t('identifierRequired')
+                                              : widget.emailOnly &&
+                                                    !RegExp(
+                                                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                                    ).hasMatch(value.trim())
+                                              ? s.t('emailInvalid')
+                                              : null,
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          s.t('password'),
-                                          style: theme.textTheme.titleSmall,
+                                      ),
+                                      const SizedBox(height: 18),
+                                      AuthField(
+                                        label: s.t('password'),
+                                        child: TextFormField(
+                                          key: const ValueKey('login-password'),
+                                          controller: _password,
+                                          enabled: !_busy,
+                                          obscureText: _obscure,
+                                          autocorrect: false,
+                                          enableSuggestions: false,
+                                          autofillHints: const [
+                                            AutofillHints.password,
+                                          ],
+                                          textInputAction: TextInputAction.done,
+                                          onFieldSubmitted: (_) => _submit(),
+                                          decoration: authInput(
+                                            context,
+                                            icon: Icons.lock_outline,
+                                            suffix: IconButton(
+                                              tooltip: s.t(
+                                                _obscure
+                                                    ? 'showPassword'
+                                                    : 'hidePassword',
+                                              ),
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => setState(
+                                                      () =>
+                                                          _obscure = !_obscure,
+                                                    ),
+                                              icon: Icon(
+                                                _obscure
+                                                    ? Icons.visibility_outlined
+                                                    : Icons
+                                                          .visibility_off_outlined,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                          validator: (value) =>
+                                              value == null || value.isEmpty
+                                              ? s.t('passwordRequired')
+                                              : null,
                                         ),
-                                        const SizedBox(height: 8),
-                                        Semantics(
-                                          label: s.t('password'),
-                                          child: TextFormField(
+                                      ),
+                                      if (widget.onForgotPassword != null)
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: TextButton(
                                             key: const ValueKey(
-                                              'login-password',
+                                              'forgot-password',
                                             ),
-                                            controller: _password,
-                                            enabled: !_busy,
-                                            autofillHints: const [
-                                              AutofillHints.password,
-                                            ],
-                                            obscureText: _obscure,
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            onFieldSubmitted: (_) => _submit(),
-                                            decoration: InputDecoration(
-                                              hintText: s.t('passwordHint'),
-                                              prefixIcon: const Icon(
-                                                Icons.lock_outline,
-                                              ),
-                                              suffixIcon: IconButton(
-                                                tooltip: s.t(
-                                                  _obscure
-                                                      ? 'showPassword'
-                                                      : 'hidePassword',
-                                                ),
-                                                onPressed: _busy
-                                                    ? null
-                                                    : () => setState(
-                                                        () => _obscure =
-                                                            !_obscure,
-                                                      ),
-                                                icon: Icon(
-                                                  _obscure
-                                                      ? Icons
-                                                            .visibility_outlined
-                                                      : Icons
-                                                            .visibility_off_outlined,
-                                                ),
-                                              ),
-                                            ),
-                                            validator: (value) =>
-                                                value == null || value.isEmpty
-                                                ? s.t('passwordRequired')
-                                                : null,
+                                            onPressed: _busy
+                                                ? null
+                                                : widget.onForgotPassword,
+                                            child: Text(s.t('forgotPassword')),
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                    if (_errorKey != null) ...[
-                                      const SizedBox(height: 16),
-                                      Semantics(
-                                        liveRegion: true,
-                                        child: Text(
-                                          s.t(_errorKey!),
-                                          key: const ValueKey('login-error'),
-                                          style: TextStyle(
-                                            color: theme.colorScheme.error,
+                                      if (_errorKey != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 12,
                                           ),
+                                          child: Semantics(
+                                            liveRegion: true,
+                                            child: Text(
+                                              s.t(_errorKey!),
+                                              key: const ValueKey(
+                                                'login-error',
+                                              ),
+                                              style: TextStyle(
+                                                color: theme.colorScheme.error,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      const SizedBox(height: 18),
+                                      FilledButton(
+                                        key: const ValueKey('login-submit'),
+                                        onPressed: _busy ? null : _submit,
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                s.t(
+                                                  _busy
+                                                      ? 'signingIn'
+                                                      : 'signIn',
+                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            if (_busy)
+                                              const SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            else
+                                              const Icon(
+                                                Icons.arrow_forward,
+                                                size: 20,
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ],
-                                    const SizedBox(height: 24),
-                                    FilledButton(
-                                      key: const ValueKey('login-submit'),
-                                      onPressed: _busy ? null : _submit,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                        child: Text(
-                                          s.t(_busy ? 'signingIn' : 'signIn'),
-                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (widget.connectionUnavailable)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: Text(
+                                  s.t('authSetupRequired'),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            if (widget.onCreateAccount != null) ...[
+                              const SizedBox(height: 20),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      child: Text(s.t('authNewHere')),
+                                    ),
+                                    TextButton(
+                                      key: const ValueKey('create-account'),
+                                      onPressed: _busy
+                                          ? null
+                                          : widget.onCreateAccount,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(child: Text(s.t('signUp'))),
+                                          const SizedBox(width: 8),
+                                          const Icon(
+                                            Icons.arrow_forward,
+                                            size: 18,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                            if (widget.onPreview != null) ...[
-                              const SizedBox(height: 24),
+                            ],
+                            if (widget.onPreview != null)
                               TextButton(
                                 key: const ValueKey('preview-dashboard'),
                                 onPressed: _busy
@@ -272,20 +329,10 @@ class _SignInPageState extends State<SignInPage> {
                                             ?.unfocus();
                                         widget.onPreview!();
                                       },
-                                child: Text(
-                                  s.t('previewDashboard'),
-                                  textAlign: TextAlign.center,
-                                ),
+                                child: Text(s.t('previewDashboard')),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                s.t('previewDescription'),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                              const AuthCampusFooter(),
                           ],
                         ),
                       ),

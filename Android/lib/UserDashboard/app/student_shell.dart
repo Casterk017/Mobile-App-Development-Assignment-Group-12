@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/community_chat/view_models/community_chat_view_model.dart';
+import '../features/community_chat/view_models/student_chat_session.dart';
 import '../features/community_chat/views/community_chat_page.dart';
 import '../features/community_chat/views/community_chat_rooms_page.dart';
 import '../features/dashboard/views/dashboard_page.dart';
@@ -29,7 +30,6 @@ class StudentShell extends StatefulWidget {
     required this.leaderboardViewModel,
     this.themeController,
     this.adminChatViewModel,
-    this.onReportIncident,
     this.helpContacts = const [],
     this.onSignOut,
     this.onNameChanged,
@@ -37,12 +37,19 @@ class StudentShell extends StatefulWidget {
     this.onProfileChanged,
     this.map,
     this.mapBuilder,
+    this.dataConnected = true,
+    this.reportsConnected,
+    this.rankingConnected,
+    this.chatSession,
   }) : assert(map == null || mapBuilder == null);
   final String username;
+  final bool dataConnected;
+  final bool? reportsConnected;
+  final bool? rankingConnected;
+  final StudentChatSession? chatSession;
   final StudentProfileUiModel? profile;
   final Future<void> Function(StudentProfileUiModel)? onProfileChanged;
   final ThemeController? themeController;
-  final VoidCallback? onReportIncident;
   final List<CampusHelpContact> helpContacts;
   final LocaleController localeController;
   final MyReportsViewModel reportsViewModel;
@@ -56,10 +63,14 @@ class StudentShell extends StatefulWidget {
   final Widget? map;
   final WidgetBuilder? mapBuilder;
   @override
-  State<StudentShell> createState() => _StudentShellState();
+  State<StudentShell> createState() => StudentShellState();
 }
 
-class _StudentShellState extends State<StudentShell> {
+class StudentShellState extends State<StudentShell> {
+  void showMyReports() {
+    if (mounted) _navigate(1);
+  }
+
   int _index = 0;
   late String _displayName;
   late StudentProfileUiModel _profile;
@@ -150,32 +161,35 @@ class _StudentShellState extends State<StudentShell> {
           key: ValueKey(key),
           onTap: () => _navigate(index),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 21, color: color),
-                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 17,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? theme.colorScheme.primaryContainer
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, size: 22, color: color),
+                ),
+                const SizedBox(height: 4),
                 if (!largeText || selected)
                   Text(
                     label,
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 10,
                       color: color,
+                      fontSize: 11,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
-                const SizedBox(height: 5),
-                Container(
-                  width: 26,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: selected ? color : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
               ],
             ),
           ),
@@ -187,6 +201,12 @@ class _StudentShellState extends State<StudentShell> {
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
+    Widget pending() => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(s.t('authFeaturePending'), textAlign: TextAlign.center),
+      ),
+    );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     return PopScope<Object?>(
       canPop: _index == 0,
@@ -194,23 +214,8 @@ class _StudentShellState extends State<StudentShell> {
         if (!didPop && _index != 0) _navigate(0);
       },
       child: Scaffold(
-        appBar: _index == 0
-            ? null
-            : AppBar(
-                toolbarHeight: 52,
-                title: const CampusBrand(),
-                actions: [
-                  IconButton(
-                    key: const ValueKey('student-settings'),
-                    tooltip: s.t('settings'),
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: _openSettings,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
         body: SafeArea(
-          top: _index == 0,
+          top: true,
           child: IndexedStack(
             index: _index,
             children: [
@@ -222,74 +227,100 @@ class _StudentShellState extends State<StudentShell> {
                         (a, b) => (b.latestUpdate?.at ?? b.displayDate)
                             .compareTo(a.latestUpdate?.at ?? a.displayDate),
                       );
+                  final vm = widget.reportsViewModel;
+                  final Widget? reportState = vm.loading && !vm.hasData
+                      ? StudentStatePanel(
+                          icon: Icons.description_outlined,
+                          title: s.t('loadReports'),
+                          message: '',
+                          loading: true,
+                        )
+                      : vm.hasError && !vm.hasData
+                      ? StudentStatePanel(
+                          icon: Icons.cloud_off_outlined,
+                          title: s.t('loadError'),
+                          message: s.t('tryAgain'),
+                          action: s.t('retry'),
+                          onAction: vm.refresh,
+                        )
+                      : null;
                   return DashboardPage(
                     username: _displayName,
                     onOpenSettings: _openSettings,
-                    onReportIncident: widget.onReportIncident,
                     helpContacts: widget.helpContacts,
-                    recentReport: reports.isEmpty
-                        ? null
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                    recentReport:
+                        reportState ??
+                        (reports.isEmpty
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      s.t('referenceLatestReport'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          s.t('referenceLatestReport'),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => _navigate(1),
+                                        child: Text(
+                                          s.t('referenceViewReports'),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  TextButton(
-                                    onPressed: () => _navigate(1),
-                                    child: Text(
-                                      s.t('referenceViewReports'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
+                                  const SizedBox(height: 8),
+                                  CampusPanel(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: ReportHistoryCard(
+                                      report: reports.first,
+                                      compact: true,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => ReportDetailsPage(
+                                            report: reports.first,
                                           ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              CampusPanel(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: ReportHistoryCard(
-                                  report: reports.first,
-                                  compact: true,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ReportDetailsPage(
-                                        report: reports.first,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
+                                ],
+                              )),
                     map: widget.map,
                     mapBuilder: widget.mapBuilder,
                   );
                 },
               ),
-              MyReportsPage(viewModel: widget.reportsViewModel),
-              widget.adminChatViewModel == null
+              (widget.reportsConnected ?? widget.dataConnected)
+                  ? MyReportsPage(viewModel: widget.reportsViewModel)
+                  : pending(),
+              !widget.dataConnected && widget.chatSession == null
+                  ? pending()
+                  : widget.adminChatViewModel == null
                   ? CommunityChatPage(viewModel: widget.chatViewModel)
                   : CommunityChatRoomsPage(
                       studentGroup: widget.chatViewModel,
                       adminGroup: widget.adminChatViewModel!,
+                      session: widget.chatSession,
+                      active: _index == 2,
                     ),
-              LeaderboardPage(viewModel: widget.leaderboardViewModel),
+              (widget.rankingConnected ?? widget.dataConnected)
+                  ? LeaderboardPage(viewModel: widget.leaderboardViewModel)
+                  : pending(),
             ],
           ),
         ),
@@ -319,14 +350,14 @@ class _StudentShellState extends State<StudentShell> {
                     1,
                     'nav-reports',
                     Icons.description_outlined,
-                    s.t('reports'),
+                    s.t('compactReports'),
                     largeText,
                   ),
                   _destination(
                     2,
                     'nav-chat',
-                    Icons.people_outline,
-                    s.t('compactCommunity'),
+                    Icons.chat_bubble_outline,
+                    s.t('chat'),
                     largeText,
                   ),
                   _destination(

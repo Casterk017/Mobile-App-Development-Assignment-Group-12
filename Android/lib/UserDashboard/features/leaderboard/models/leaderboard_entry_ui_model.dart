@@ -14,6 +14,32 @@ class LeaderboardEntryUiModel {
   final String alias;
   final int points;
   final int verifiedContributions;
+
+  String get initials {
+    final value = alias
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => String.fromCharCode(part.runes.first))
+        .join()
+        .toUpperCase();
+    return value.isEmpty ? '?' : value;
+  }
 }
 
 enum RankingPeriod { monthly, allTime }
+
+/// One complete refresh, including the current student's rank outside the Top 20.
+class LeaderboardSnapshot {
+  LeaderboardSnapshot({
+    required Map<RankingPeriod, List<LeaderboardEntryUiModel>> rankings,
+    required Map<RankingPeriod, LeaderboardEntryUiModel> currentStudentEntries,
+  }) : rankings = Map.unmodifiable({
+         for (final entry in rankings.entries)
+           entry.key: List<LeaderboardEntryUiModel>.unmodifiable(entry.value),
+       }),
+       currentStudentEntries = Map.unmodifiable(currentStudentEntries);
+  final Map<RankingPeriod, List<LeaderboardEntryUiModel>> rankings;
+  final Map<RankingPeriod, LeaderboardEntryUiModel> currentStudentEntries;
+}

@@ -93,9 +93,10 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
             onPressed: () => Navigator.pop(context, false),
             child: Text(s.t('cancel')),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+          TextButton(
+            key: const ValueKey('confirm-sign-out'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(s.t('signOut')),
@@ -148,18 +149,18 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
               Container(
                 key: const ValueKey('settings-profile-panel'),
                 decoration: BoxDecoration(
-                  color: CampusColors.primary,
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 20,
+                  vertical: 16,
                 ),
                 child: Row(
                   children: [
                     CircleAvatar(
-                      radius: 27,
-                      backgroundColor: scheme.primaryContainer,
+                      radius: 23,
+                      backgroundColor: scheme.secondaryContainer,
                       child: Text(
                         initials,
                         style: theme.textTheme.titleLarge?.copyWith(
@@ -175,15 +176,15 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                           Text(
                             _displayName,
                             key: const ValueKey('settings-user-name'),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: Colors.white,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: scheme.onPrimaryContainer,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             s.t('referenceStudentAccount'),
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
+                              color: scheme.onPrimaryContainer,
                             ),
                           ),
                         ],
@@ -192,10 +193,10 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                     IconButton(
                       onPressed: _signingOut ? null : _editProfile,
                       tooltip: s.t('editProfile'),
-                      icon: const Icon(
-                        Icons.edit_outlined,
+                      icon: Icon(
+                        Icons.chevron_right,
                         size: 20,
-                        color: Colors.white,
+                        color: scheme.onPrimaryContainer,
                       ),
                     ),
                   ],
@@ -261,12 +262,13 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                         builder: (context, _) => LayoutBuilder(
                           builder: (context, constraints) {
                             final stacked =
-                                constraints.maxWidth < 300 ||
+                                constraints.maxWidth < 600 ||
                                 MediaQuery.textScalerOf(context).scale(1) >
                                     1.3 ||
                                 Localizations.localeOf(context).languageCode !=
                                     'en';
                             final selector = Container(
+                              width: double.infinity,
                               decoration: BoxDecoration(
                                 border: Border.all(
                                   color: scheme.outlineVariant,
@@ -277,7 +279,7 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   for (final mode in ThemeMode.values)
-                                    Flexible(
+                                    Expanded(
                                       child: Semantics(
                                         selected: appearance.mode == mode,
                                         child: TextButton(
@@ -385,7 +387,7 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                         Icons.support_agent_outlined,
                         size: 30,
                       ),
-                      title: Text(s.t('getHelp')),
+                      title: Text(s.t('designSafetyContacts')),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () => showSafetyHelp(
                         context,
@@ -401,19 +403,13 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                       ),
                       title: Text(s.t('privacy')),
                       trailing: const Icon(Icons.chevron_right, size: 20),
-                      onTap: () => showDialog<void>(
+                      onTap: () => showCampusSheet<void>(
                         context: context,
-                        builder: (context) => AlertDialog(
-                          title: Text(s.t('privacy')),
-                          content: SingleChildScrollView(
-                            child: Text(s.t('privacyBody')),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: Text(s.t('close')),
-                            ),
-                          ],
+                        title: s.t('privacy'),
+                        child: Text(s.t('privacyBody')),
+                        footer: FilledButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(s.t('close')),
                         ),
                       ),
                     ),
@@ -456,9 +452,12 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 10),
     child: Text(
-      title,
-      style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(fontWeight: FontWeight.w700),
+      title.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     ),
   );
 }

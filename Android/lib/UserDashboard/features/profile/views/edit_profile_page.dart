@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/locale_controller.dart';
 import '../../../app/app_theme.dart';
 import '../models/student_profile_ui_model.dart';
+import '../data/student_profile_gateway.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key, required this.profile, this.onSave});
@@ -19,6 +20,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController _programme;
   bool _saving = false;
   bool _failed = false;
+  String _failureKey = 'profileSaveError';
   bool _dirty = false;
   bool _allowPop = false;
   bool _confirming = false;
@@ -65,17 +67,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
         title: Text(s.t('discardTitle')),
         content: Text(s.t('discardBody')),
         actions: [
-          TextButton(
+          FilledButton(
             key: const ValueKey('keep-editing'),
             onPressed: () => Navigator.pop(context, false),
             child: Text(s.t('keepEditing')),
           ),
-          FilledButton(
-            key: const ValueKey('discard-profile'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
             ),
+            key: const ValueKey('discard-profile'),
             onPressed: () => Navigator.pop(context, true),
             child: Text(s.t('discardChanges')),
           ),
@@ -118,10 +119,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).pop(profile);
       });
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _saving = false;
+          _failureKey = error is StudentProfileSaveProblem
+              ? error.messageKey
+              : 'profileSaveError';
           _failed = true;
         });
       }
@@ -133,6 +137,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final s = CampusStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final initials = widget.profile.displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => String.fromCharCode(w.runes.first))
+        .join()
+        .toUpperCase();
     return PopScope(
       canPop: _allowPop || (!_saving && !_dirty),
       onPopInvokedWithResult: (didPop, result) {
@@ -149,211 +161,117 @@ class _EditProfilePageState extends State<EditProfilePage> {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: const BoxConstraints(maxWidth: 600),
               child: Column(
                 children: [
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.all(20),
                       children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: scheme.secondaryContainer,
-                              foregroundColor: scheme.onSecondaryContainer,
-                              child: Text(
-                                widget.profile.displayName
-                                    .trim()
-                                    .split(RegExp(r'\s+'))
-                                    .where((word) => word.isNotEmpty)
-                                    .take(2)
-                                    .map(
-                                      (word) =>
-                                          String.fromCharCode(word.runes.first),
-                                    )
-                                    .join()
-                                    .toUpperCase(),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.profile.displayName,
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    s.t('personalDetails'),
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        CampusPanel(
-                          child: Form(
-                            key: _form,
-                            child: Column(
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.t('userName'),
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Semantics(
-                                      label: s.t('userName'),
-                                      child: TextFormField(
-                                        key: const ValueKey(
-                                          'profile-name-input',
-                                        ),
-                                        controller: _name,
-                                        enabled: !_saving,
-                                        maxLength: 60,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        textInputAction: TextInputAction.next,
-                                        decoration: InputDecoration(
-                                          hintText: s.t('userName'),
-                                          counterText: '',
-                                        ),
-                                        validator: (value) {
-                                          final name = value?.trim() ?? '';
-                                          if (name.isEmpty) {
-                                            return s.t('nameRequired');
-                                          }
-                                          if (name.characters.length > 60 ||
-                                              RegExp(r'[\x00-\x1F\x7F]')
-                                                  .hasMatch(name)) {
-                                            return s.t('nameInvalid');
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.t('phoneOptional'),
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Semantics(
-                                      label: s.t('phoneOptional'),
-                                      child: TextFormField(
-                                        key: const ValueKey(
-                                          'profile-phone-input',
-                                        ),
-                                        controller: _phone,
-                                        enabled: !_saving,
-                                        keyboardType: TextInputType.phone,
-                                        maxLength: 25,
-                                        textInputAction: TextInputAction.next,
-                                        decoration: InputDecoration(
-                                          hintText: s.t('phoneHint'),
-                                          counterText: '',
-                                        ),
-                                        validator: (value) {
-                                          final phone = value?.trim() ?? '';
-                                          final digits = phone.replaceAll(
-                                            RegExp(r'[^0-9]'),
-                                            '',
-                                          );
-                                          return phone.isEmpty ||
-                                                  (RegExp(
-                                                        r'^\+?[0-9 ()-]{6,25}$',
-                                                      ).hasMatch(phone) &&
-                                                      digits.length >= 6 &&
-                                                      digits.length <= 15)
-                                              ? null
-                                              : s.t('phoneInvalid');
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.t('programmeOptional'),
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Semantics(
-                                      label: s.t('programmeOptional'),
-                                      child: TextFormField(
-                                        key: const ValueKey(
-                                          'profile-programme-input',
-                                        ),
-                                        controller: _programme,
-                                        enabled: !_saving,
-                                        maxLength: 100,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        textInputAction: TextInputAction.done,
-                                        onFieldSubmitted: (_) => _save(),
-                                        decoration: InputDecoration(
-                                          hintText: s.t('programmeHint'),
-                                          counterText: '',
-                                        ),
-                                        validator: (value) =>
-                                            RegExp(r'[\x00-\x1F\x7F]')
-                                                .hasMatch(value ?? '')
-                                            ? s.t('singleLineRequired')
-                                            : null,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                        Center(
+                          child: CircleAvatar(
+                            radius: 30,
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
+                            child: Text(
+                              initials,
+                              style: theme.textTheme.titleLarge,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        Text(
-                          s.t('accountDetails'),
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 16),
-                        CampusPanel(
+                        const SizedBox(height: 28),
+                        Form(
+                          key: _form,
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _AccountDetail(
-                                label: s.t('studentId'),
-                                value: widget.profile.studentId.isEmpty
-                                    ? s.t('notProvided')
-                                    : widget.profile.studentId,
+                              TextFormField(
+                                key: const ValueKey('profile-name-input'),
+                                controller: _name,
+                                enabled: !_saving,
+                                maxLength: 60,
+                                textCapitalization: TextCapitalization.words,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  labelText: s.t('userName'),
+                                  counterText: '',
+                                ),
+                                validator: (value) {
+                                  final name = value?.trim() ?? '';
+                                  if (name.isEmpty) return s.t('nameRequired');
+                                  return name.runes.length > 60 ||
+                                          RegExp(r'[\x00-\x1F\x7F]')
+                                              .hasMatch(name)
+                                      ? s.t('nameInvalid')
+                                      : null;
+                                },
                               ),
-                              const SizedBox(height: 12),
-                              _AccountDetail(
-                                label: s.t('email'),
-                                value: widget.profile.email.isEmpty
-                                    ? s.t('notProvided')
-                                    : widget.profile.email,
+                              const SizedBox(height: 20),
+                              TextFormField(
+                                key: const ValueKey('profile-phone-input'),
+                                controller: _phone,
+                                enabled: !_saving,
+                                maxLength: 25,
+                                keyboardType: TextInputType.phone,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  labelText: s.t('phoneOptional'),
+                                  helperText: s.t('profileLocalDetail'),
+                                  counterText: '',
+                                ),
+                                validator: (value) {
+                                  final phone = value?.trim() ?? '';
+                                  final digits = phone.replaceAll(
+                                    RegExp(r'[^0-9]'),
+                                    '',
+                                  );
+                                  return phone.isEmpty ||
+                                          (RegExp(r'^\+?[0-9 ()-]{6,25}$')
+                                                  .hasMatch(phone) &&
+                                              digits.length >= 6 &&
+                                              digits.length <= 15)
+                                      ? null
+                                      : s.t('phoneInvalid');
+                                },
+                              ),
+                              const SizedBox(height: 20),
+                              TextFormField(
+                                key: const ValueKey('profile-programme-input'),
+                                controller: _programme,
+                                enabled: !_saving,
+                                maxLength: 100,
+                                textCapitalization: TextCapitalization.words,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _save(),
+                                decoration: InputDecoration(
+                                  labelText: s.t('programmeOptional'),
+                                  helperText: s.t('profileLocalDetail'),
+                                  counterText: '',
+                                ),
+                                validator: (value) =>
+                                    RegExp(r'[\x00-\x1F\x7F]')
+                                        .hasMatch(value ?? '')
+                                    ? s.t('singleLineRequired')
+                                    : null,
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(height: 24),
+                        const Divider(),
                         const SizedBox(height: 16),
-                        Text(
-                          s.t('identityManaged'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                        _AccountDetail(
+                          label: s.t('studentId'),
+                          value: widget.profile.studentId.isEmpty
+                              ? s.t('notProvided')
+                              : widget.profile.studentId,
+                        ),
+                        const SizedBox(height: 20),
+                        _AccountDetail(
+                          label: s.t('email'),
+                          value: widget.profile.email.isEmpty
+                              ? s.t('notProvided')
+                              : widget.profile.email,
                         ),
                       ],
                     ),
@@ -369,23 +287,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             child: Semantics(
                               liveRegion: true,
                               child: Text(
-                                s.t('profileSaveError'),
+                                s.t(_failureKey),
                                 style: TextStyle(color: scheme.error),
                               ),
                             ),
                           ),
                         FilledButton(
                           key: const ValueKey('save-profile'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
                           onPressed: _saving ? null : _save,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              s.t(_saving ? 'saving' : 'saveChanges'),
-                            ),
-                          ),
+                          child: Text(s.t(_saving ? 'saving' : 'saveChanges')),
                         ),
                       ],
                     ),

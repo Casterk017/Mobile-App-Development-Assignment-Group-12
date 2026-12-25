@@ -6,7 +6,7 @@ void main() {
   testWidgets('CampusSafe starts at login and opens the explicit preview', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(enablePreview: true));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('login-submit')), findsOneWidget);

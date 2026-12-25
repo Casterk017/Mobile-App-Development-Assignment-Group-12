@@ -36,7 +36,10 @@ Future<void> pumpStudentApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
-    const RepaintBoundary(key: ValueKey('student-preview'), child: MyApp()),
+    const RepaintBoundary(
+      key: ValueKey('student-preview'),
+      child: MyApp(enablePreview: true),
+    ),
   );
   await tester.pumpAndSettle();
   await enterPreview(tester);
@@ -98,6 +101,15 @@ Widget host(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 
+Future<void> chooseReportStatus(WidgetTester tester, String status) async {
+  await tester.tap(find.byKey(const ValueKey('report-filters')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('filter-status-$status')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('done-report-filters')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
   setUpAll(() async {
@@ -122,7 +134,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        const RepaintBoundary(key: ValueKey('student-preview'), child: MyApp()),
+        const RepaintBoundary(
+          key: ValueKey('student-preview'),
+          child: MyApp(enablePreview: true),
+        ),
       );
       await tester.pumpAndSettle();
       await capturePreview(tester, 'login');
@@ -224,11 +239,13 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: const ValueKey('student-preview'),
-          child: MyApp(preferences: preferences),
+          child: MyApp(enablePreview: true, preferences: preferences),
         ),
       );
       await tester.pumpAndSettle();
       await enterPreview(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('edit-profile')));
@@ -264,7 +281,11 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(
-        MyApp(preferences: preferences, initialPreferences: saved),
+        MyApp(
+          enablePreview: true,
+          preferences: preferences,
+          initialPreferences: saved,
+        ),
       );
       await tester.pumpAndSettle();
       await enterPreview(tester);
@@ -364,6 +385,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpWidget(
           MyApp(
+            enablePreview: true,
             initialPreferences: StudentPreferenceSnapshot(
               locale: Locale(language),
               themeMode: language == 'zh' ? ThemeMode.dark : ThemeMode.light,
@@ -373,6 +395,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await enterPreview(tester);
+        await tester.tap(find.byKey(const ValueKey('nav-home')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('student-settings')));
         await tester.pumpAndSettle();
         await revealSetting(tester, 'edit-profile');
@@ -416,6 +440,8 @@ void main() {
     'Android back confirms dirty profile edits and unchanged profiles exit directly',
     (tester) async {
       await pumpStudentApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('edit-display-name')), findsNothing);
@@ -471,10 +497,7 @@ void main() {
     await capturePreview(tester, 'reports_overview');
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Status'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Resolved').last);
-    await tester.pumpAndSettle();
+    await chooseReportStatus(tester, 'resolved');
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -534,6 +557,8 @@ void main() {
     'Settings changes appearance across every page and follows the device',
     (tester) async {
       await pumpStudentApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await capturePreview(tester, 'settings_light');
@@ -565,6 +590,8 @@ void main() {
         await capturePreview(tester, '${destination}_dark');
         expect(tester.takeException(), isNull);
       }
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('theme-light')));
@@ -600,17 +627,18 @@ void main() {
       final vm = tester
           .widget<MyReportsPage>(find.byType(MyReportsPage))
           .viewModel;
-      await tester.tap(find.text('Status'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Resolved').last);
-      await tester.pumpAndSettle();
+      await chooseReportStatus(tester, 'resolved');
       expect(vm.status?.name, 'resolved');
       expect(vm.submittedReports.length, 3);
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Category'));
+      await tester.tap(find.byKey(const ValueKey('report-filters')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-null')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Facilities').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('done-report-filters')));
       await tester.pumpAndSettle();
       expect(vm.category, 'facilities');
       await tester.tap(find.text('Clear filters'));
@@ -644,16 +672,17 @@ void main() {
     tester,
   ) async {
     await pumpStudentApp(tester);
-    await tester.tap(find.byKey(const ValueKey('report-incident')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('report-incident')), findsNothing);
     expect(
-      find.text('Incident reporting is not connected yet.'),
+      find.text(
+        'Tap the red pin for the area where you want to report an incident.',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('get-help')));
     await tester.pumpAndSettle();
     await capturePreview(tester, 'safety_help');
-    expect(find.text('Safety support'), findsOneWidget);
+    expect(find.text('Emergency help').last, findsOneWidget);
     expect(
       find.text('Verified campus contact details have not been supplied yet.'),
       findsOneWidget,
@@ -677,8 +706,8 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('report-filters')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('status-null')), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    expect(find.byKey(const ValueKey('filter-status-all')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('done-report-filters')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.descendant(
@@ -725,9 +754,11 @@ void main() {
         data[key] = value;
       },
     );
-    await tester.pumpWidget(MyApp(preferences: store));
+    await tester.pumpWidget(MyApp(enablePreview: true, preferences: store));
     await tester.pumpAndSettle();
     await enterPreview(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-home')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('student-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-profile')));
@@ -751,7 +782,11 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(
-      MyApp(preferences: store, initialPreferences: await store.load()),
+      MyApp(
+        enablePreview: true,
+        preferences: store,
+        initialPreferences: await store.load(),
+      ),
     );
     await tester.pumpAndSettle();
     await enterPreview(tester);
@@ -791,6 +826,8 @@ void main() {
     'profile name edits validate, update Home, and protect unsaved changes',
     (tester) async {
       await pumpStudentApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('edit-profile')));
@@ -817,6 +854,8 @@ void main() {
             .data,
         'Avery Tan',
       );
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       expect(
@@ -989,6 +1028,8 @@ void main() {
     tester,
   ) async {
     await pumpStudentApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-home')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('student-settings')));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
@@ -1019,6 +1060,8 @@ void main() {
 
   testWidgets('signing out of the preview returns to login', (tester) async {
     await pumpStudentApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-home')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('student-settings')));
     await tester.pumpAndSettle();
     await revealSetting(tester, 'settings-sign-out');
@@ -1027,7 +1070,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.tap(find.byKey(const ValueKey('confirm-sign-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('login-submit')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-home')), findsNothing);
@@ -1081,7 +1124,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+      await tester.tap(find.byKey(const ValueKey('confirm-sign-out')));
       await tester.pumpAndSettle();
       expect(signedOut, isTrue);
       expect(tester.takeException(), isNull);
@@ -1177,6 +1220,8 @@ void main() {
       tester,
     ) async {
       await pumpStudentApp(tester, size: const Size(320, 640), scale: 2);
+      await tester.tap(find.byKey(const ValueKey('nav-home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await revealSetting(tester, 'language-settings');

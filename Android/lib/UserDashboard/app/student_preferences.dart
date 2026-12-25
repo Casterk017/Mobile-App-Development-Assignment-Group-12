@@ -18,7 +18,8 @@ class StudentPreferenceSnapshot {
   final ThemeMode themeMode;
 }
 
-/// UI/profile preferences only; local profile edits do not update campus records. Names are scoped to the signed-in student;
+/// Device cache only; the signed-in account name comes from the profile service.
+/// Phone/programme are local details. Entries are scoped to the signed-in student;
 /// locale and appearance follow this installation. Never store tokens here.
 class StudentPreferences {
   StudentPreferences({

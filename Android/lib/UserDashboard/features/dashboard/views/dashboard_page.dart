@@ -12,14 +12,12 @@ class DashboardPage extends StatefulWidget {
     super.key,
     required this.username,
     this.onOpenSettings,
-    this.onReportIncident,
     this.recentReport,
     this.helpContacts = const [],
     this.map,
     this.mapBuilder,
   }) : assert(map == null || mapBuilder == null);
   final String username;
-  final VoidCallback? onReportIncident;
   final Widget? recentReport;
   final List<CampusHelpContact> helpContacts;
   final VoidCallback? onOpenSettings;
@@ -40,6 +38,8 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.topCenter,
@@ -60,120 +60,106 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Container(
+              const SizedBox(height: 12),
+              SizedBox(
                 key: const ValueKey('dashboard-welcome-panel'),
-                padding: const EdgeInsets.all(22),
-                decoration: const BoxDecoration(
-                  color: CampusColors.primary,
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(24),
-                    bottomRight: Radius.circular(24),
-                    topLeft: Radius.circular(14),
-                    topRight: Radius.circular(14),
-                  ),
-                ),
+                width: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       s.t('welcome'),
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: Colors.white),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.username,
-                            key: const ValueKey('dashboard-user-name'),
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontSize: 25,
-                                  height: 1.15,
-                                ),
-                          ),
-                        ),
-                        if (MediaQuery.textScalerOf(context).scale(1) <=
-                            1.3) ...[
-                          const SizedBox(width: 16),
-                          const Icon(
-                            Icons.verified_user_outlined,
-                            size: 40,
-                            color: Colors.white,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      key: const ValueKey('report-incident'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: CampusColors.primary,
-                        minimumSize: const Size(double.infinity, 52),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                      ),
-                      onPressed:
-                          widget.onReportIncident ??
-                          () => ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(s.t('reportNotConnected'))),
-                          ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.description_outlined, size: 23),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              s.t('reportIncident'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 20),
-                        ],
-                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.username,
+                      key: const ValueKey('dashboard-user-name'),
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey('get-help'),
-                onPressed: () =>
-                    showSafetyHelp(context, contacts: widget.helpContacts),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  alignment: Alignment.centerLeft,
+              const SizedBox(height: 14),
+              Container(
+                key: const ValueKey('map-report-guide'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: colors.primary),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.support_agent_outlined, size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(s.t('getHelp'))),
-                    const Icon(Icons.chevron_right, size: 20),
+                    Icon(Icons.location_on, color: colors.error, size: 28),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.t('mapReportHeading'),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onPrimaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            s.t('mapReportInstruction'),
+                            key: const ValueKey('map-report-instruction'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               SizedBox(
                 height: math.max(
-                  190,
-                  math.min(230, constraints.maxHeight * .31),
+                  260,
+                  math.min(340, constraints.maxHeight * .43),
                 ),
                 child: CampusMapFrame(
                   map: widget.map,
                   mapBuilder: widget.mapBuilder,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              TextButton(
+                key: const ValueKey('get-help'),
+                onPressed: () =>
+                    showSafetyHelp(context, contacts: widget.helpContacts),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: colors.errorContainer,
+                  foregroundColor: colors.error,
+                  iconColor: colors.error,
+                  alignment: Alignment.centerLeft,
+                  side: BorderSide(color: colors.error, width: 1.2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.emergency_outlined, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(s.t('designNeedHelp'))),
+                    const Icon(Icons.chevron_right, size: 20),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               if (widget.recentReport case final report?) ...[
                 report,
                 const SizedBox(height: 20),
