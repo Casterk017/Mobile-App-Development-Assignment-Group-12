@@ -43,7 +43,8 @@ Mobile-App-Development-Assignment-Group-12/
 │   │   ├── 202611250001_core_schema.sql
 │   │   ├── 202611250002_rls_and_storage.sql
 │   │   ├── 202611250003_rpcs_and_views.sql
-│   │   └── 202611250004_seed_reference_data.sql
+│   │   ├── 202611250004_seed_reference_data.sql
+│   │   └── 202612110001_staff_start_student_chat.sql
 │   ├── functions/
 │   │   └── admin-accounts/index.ts
 │   ├── seed/
@@ -68,11 +69,16 @@ Mobile-App-Development-Assignment-Group-12/
 │   ├── src/
 │   │   ├── AdminDashboard/
 │   │   ├── Database/
-│   │   └── Report/
+│   │   ├── Report/
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── index.html
 │   ├── .env.example
 │   ├── .gitignore
 │   ├── package.json
-│   └── tsconfig.json
+│   ├── tsconfig.json
+│   ├── vercel.json
+│   └── vite.config.ts
 ├── .gitignore
 └── Readme.md
 ```
@@ -85,7 +91,7 @@ Mobile-App-Development-Assignment-Group-12/
 
 ### Mobile App Folders (`Android/`)
 
-1. `Android/lib/UserDashboard/` (Owner: `@KaiSheng1030`): Mobile user landing screens (`UserDashboard.dart`), paginated report history, Top-20 + personal rank leaderboard, and two-mode chat interface.
+1. `Android/lib/UserDashboard/` (Owner: `@KaiSheng1030`): Mobile authentication (sign-in, sign-up, password recovery), profile editing, landing screens (`UserDashboard.dart`), mobile report submission (`report_submission/`), paginated report history, Top-20 + personal rank leaderboard, and two-mode live chat interface.
 2. `Android/lib/Map/` (Owner: `@HamsterSaMe`): Interactive UTS campus map widget, preset pin markers, privacy-safe pin report summaries, and on-demand GPS capture logic.
 3. `Android/lib/Report/` (Owner: `@wongenxi`): Mobile incident report form (loading dynamic active categories) and multi-photo submission logic.
 4. `Android/lib/Database/` (Owner: `@Casterk017`): Standardized Dart Supabase wrapper services, immutable models, Realtime helpers, and typed `DatabaseException` handling. See [`Android/lib/Database/README.md`](Android/lib/Database/README.md).
@@ -124,7 +130,7 @@ Mobile-App-Development-Assignment-Group-12/
 - **Mobile Chat (Strictly 2 Options):**
   1. **Community Chat (`Campus Safety Circle`):** A campus-wide real-time group chat for all users, with server-stamped sender aliases/role badges, user-level sender blocking (`chat_blocked_users`), and message flagging (`chat_message_reports`).
   2. **Department Admin Chat (`user_admin`):** Students select one of the 4 fixed departments (**Facilities**, **Cleaner**, **Parking**, or **Security** — strictly excluding Super Admin) via `get_or_create_department_chat` to open a direct support thread visible to all admins in that department and overseen by the Super Admin.
-- **Web Portal Staff Chat & Tiered Moderation:** Includes private **Admin ↔ Super Admin** (`admin_super_admin`) channels on the web portal. Both Department Admins and the Super Admin can moderate and delete messages/flags in the **Community** chat, while **only the Super Admin** has moderation privilege (`DELETE` messages & review flags) on student–admin (`user_admin`) threads.
+- **Web Portal Staff Chat & Tiered Moderation:** Includes private **Admin ↔ Super Admin** (`admin_super_admin`) channels and staff-initiated student support threads (`list_students_for_chat` & `get_or_create_student_chat`) on the web portal. Both Department Admins and the Super Admin can moderate and delete messages/flags in the **Community** chat, while **only the Super Admin** has moderation privilege (`DELETE` messages & review flags) on student–admin (`user_admin`) threads.
 
 ### E. Security, Account Provisioning & Password Recovery
 
@@ -172,17 +178,10 @@ flutter run
 ```bash
 cd Website
 npm install
-npm run typecheck
+npm run dev
 ```
 
-#### 5. Pre-Seeded Test Accounts (Default Password: `CampusSafe123!`)
-
-- **Super Admin:** `superadmin@uts.edu.my`
-- **Department Admins:** `facilities.admin@uts.edu.my`, `cleaner.admin@uts.edu.my`, `parking.admin@uts.edu.my`, `security.admin@uts.edu.my`
-- **Students:** `fern@student.uts.edu.my`, `river@student.uts.edu.my`, `cedar@student.uts.edu.my`, `oak@student.uts.edu.my`, `iris@student.uts.edu.my`, `pine@student.uts.edu.my`
-
-For Supabase CLI migration push, Edge Function deployment, and seeding commands, see [`supabase/README.md`](supabase/README.md).
-
+*(Run `npm run build` to verify TypeScript type-checking and production Vite bundling.)*
 
 #### 5. Pre-Seeded Test Accounts (Default Password: `CampusSafe123!`)
 

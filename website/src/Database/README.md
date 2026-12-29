@@ -5,11 +5,13 @@ Strongly typed TypeScript Supabase wrappers for the Web Admin & Super Admin Port
 ## 1. Local Setup
 
 1. Copy `Website/.env.example` → `Website/.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-2. Install dependencies inside `Website/`:
+2. Install dependencies and run the dev server inside `Website/`:
    ```bash
    cd Website
    npm install
+   npm run dev
    ```
+   *(Run `npm run build` for `tsc --noEmit && vite build`.)*
 
 ## 2. Quick Usage by Role
 
@@ -24,34 +26,40 @@ import {
   chatService,
 } from '../Database';
 
-// 1. Login gate (automatically rejects student accounts)
+// 1. Login gate, self-profile & directory helpers
 const profile = await authService.signInAdmin(email, password);
+await authService.updateMyProfile({ displayName: 'Encik Hafiz', publicAlias: 'Facilities Admin' });
+await authService.changeMyPassword('NewSecurePass123!');
+const staff = await authService.listStaffProfiles();
+const students = await authService.listStudentProfiles();
+const lookup = await authService.getProfilesByIds([profile.id]);
 
 // 2. Paginated reports (defaults to latest 10, newest first; RLS auto-scopes by role)
 const page = await reportService.getReports({ limit: 10, offset: 0 });
 // page.items, page.totalCount, page.hasMore
 
-// 3. Report details (includes status timeline + signed photo URLs)
+// 3. Report details, resolution & Super Admin delete
 const details = await reportService.getReportDetails(page.items[0].id);
-
-// 4. Resolve a report (automatically awards +20 student / +10 admin points)
 await reportService.updateReportStatus(reportId, 'resolved', 'Handrail tightened and verified.');
+await reportService.deleteReport(reportId); // Super Admin only (RLS enforced)
 
-// 5. Super Admin: Dynamic category management
+// 4. Super Admin: Dynamic category management
 await categoryService.createCategoryMapping('wifi', 'Campus Wi-Fi Outage', 'facilities');
 await categoryService.updateCategoryDepartment('wifi', 'facilities');
 await categoryService.toggleCategoryActive('wifi', false);
 
-// 6. Super Admin: Pin management & expandable campus bounds
+// 5. Super Admin: Pin management & expandable campus bounds
 const imageUrl = await pinService.uploadPinImage(file, 'pin_block_5');
 await pinService.deletePresetPin('pin_old_shed');
 await pinService.updateCampusBounds({ minLat: 2.339, maxLat: 2.3435, minLng: 111.841, maxLng: 111.851 });
 
-// 7. Super Admin: Account management (Edge Function `admin-accounts`)
+// 6. Super Admin: Account management (Edge Function `admin-accounts`)
 const accounts = await accountService.listAllAccounts();
 await accountService.sendAccountRecoveryEmail('student@student.uts.edu.my');
 
-// 8. Chat & Moderation
+// 7. Chat, Staff-Initiated Student Support & Moderation
 const deptThreads = await chatService.getDepartmentStudentChats(); // Super Admin can pass 'facilities' etc.
+const studentThread = await chatService.getOrCreateStudentChannel(studentId, 'facilities');
+const peerMap = await chatService.getChannelMemberIds(staffChannelIds);
 await chatService.deleteMessage(messageId); // Admin: community only; Super Admin: community + user_admin
 ```
