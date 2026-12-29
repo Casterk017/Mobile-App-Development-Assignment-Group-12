@@ -4,12 +4,15 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "esModuleInterop": true,
     "types": ["vite/client"]
   },
-  "include": ["src/Database/**/*.ts"]
+  "include": ["src/Database/**/*.ts", "src/AdminDashboard/**/*", "src/App.tsx", "src/main.tsx"]
 }
