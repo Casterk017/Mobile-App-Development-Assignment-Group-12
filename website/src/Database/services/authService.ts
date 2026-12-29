@@ -105,3 +105,149 @@ export function onAuthStateChange(
   } = getSupabaseClient().auth.onAuthStateChange(callback);
   return () => subscription.unsubscribe();
 }
+
+export interface UpdateMyProfileInput {
+  displayName?: string;
+  publicAlias?: string;
+}
+
+/**
+ * Updates the signed-in user's own `displayName` and/or `publicAlias`.
+ */
+export async function updateMyProfile(input: UpdateMyProfileInput): Promise<Profile> {
+  try {
+    const supabase = getSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user) {
+      throw new DatabaseException('unauthenticated', 'You must be signed in to update your profile.');
+    }
+
+    const patch: Record<string, string> = {};
+    if (input.displayName !== undefined) {
+      const trimmed = input.displayName.trim();
+      if (!trimmed || trimmed.length > 60) {
+        throw new DatabaseException(
+          'invalid_display_name',
+          'Display name must be between 1 and 60 characters.',
+        );
+      }
+      patch.display_name = trimmed;
+    }
+    if (input.publicAlias !== undefined) {
+      const trimmed = input.publicAlias.trim();
+      if (!trimmed || trimmed.length > 60) {
+        throw new DatabaseException(
+          'invalid_public_alias',
+          'Public alias must be between 1 and 60 characters.',
+        );
+      }
+      patch.public_alias = trimmed;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      const current = await getCurrentProfile();
+      if (!current) {
+        throw new DatabaseException('profile_not_found', 'Account profile not found.');
+      }
+      return current;
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(patch)
+      .eq('id', user.id)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    return mapProfile(data as Record<string, unknown>);
+  } catch (err) {
+    throwMappedDatabaseError(err, 'update_profile_failed');
+  }
+}
+
+/**
+ * Changes the signed-in user's password via Supabase Auth.
+ */
+export async function changeMyPassword(newPassword: string): Promise<void> {
+  try {
+    if (!newPassword || newPassword.length < 6) {
+      throw new DatabaseException(
+        'invalid_password',
+        'Password must be at least 6 characters long.',
+      );
+    }
+    const { error } = await getSupabaseClient().auth.updateUser({
+      password: newPassword,
+    });
+    if (error) throw error;
+  } catch (err) {
+    throwMappedDatabaseError(err, 'change_password_failed');
+  }
+}
+
+/**
+ * Fetches profiles by a list of UUIDs (scoped by RLS).
+ */
+export async function getProfilesByIds(ids: string[]): Promise<Profile[]> {
+  try {
+    const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+    if (uniqueIds.length === 0) return [];
+
+    const { data, error } = await getSupabaseClient()
+      .from('profiles')
+      .select('*')
+      .in('id', uniqueIds);
+
+    if (error) throw error;
+    return (data ?? []).map((row) => mapProfile(row as Record<string, unknown>));
+  } catch (err) {
+    throwMappedDatabaseError(err, 'fetch_profiles_failed');
+  }
+}
+
+/**
+ * Lists all staff profiles (`admin` and `super_admin`) for staff directory & direct chat.
+ */
+export async function listStaffProfiles(): Promise<Profile[]> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('profiles')
+      .select('*')
+      .in('role', ['admin', 'super_admin'])
+      .order('display_name', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []).map((row) => mapProfile(row as Record<string, unknown>));
+  } catch (err) {
+    throwMappedDatabaseError(err, 'fetch_staff_failed');
+  }
+}
+
+/**
+ * Lists student profiles (`role = 'user'`) so staff can start a student support chat.
+ * Uses `list_students_for_chat` RPC when deployed, falling back to RLS-scoped `profiles`.
+ */
+export async function listStudentProfiles(): Promise<Profile[]> {
+  try {
+    const supabase = getSupabaseClient();
+    const rpcRes = await supabase.rpc('list_students_for_chat');
+    if (!rpcRes.error) {
+      return ((rpcRes.data ?? []) as Record<string, unknown>[]).map(mapProfile);
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('role', 'user')
+      .order('display_name', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []).map((row) => mapProfile(row as Record<string, unknown>));
+  } catch (err) {
+    throwMappedDatabaseError(err, 'fetch_students_failed');
+  }
+}
