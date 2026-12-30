@@ -4,7 +4,7 @@ Strongly typed TypeScript Supabase wrappers for the Web Admin & Super Admin Port
 
 ## 1. Local Setup
 
-1. Copy `Website/.env.example` → `Website/.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+1. Copy `Website/.env.example` → `Website/.env` and fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPS_API_KEY` (for the Super Admin Google Maps page).
 2. Install dependencies and run the dev server inside `Website/`:
    ```bash
    cd Website
@@ -63,3 +63,17 @@ const studentThread = await chatService.getOrCreateStudentChannel(studentId, 'fa
 const peerMap = await chatService.getChannelMemberIds(staffChannelIds);
 await chatService.deleteMessage(messageId); // Admin: community only; Super Admin: community + user_admin
 ```
+
+## 3. Deploying `website/` to Vercel (`campussafe.git`)
+
+Vercel deploys from `https://github.com/Casterk017/campussafe.git`, which contains **only** the `website/` folder at its root.
+
+```bash
+# One-time remote setup from the monorepo root:
+git remote add campussafe https://github.com/Casterk017/campussafe.git
+
+# Push committed changes under website/ to Vercel:
+git subtree push --prefix=website campussafe main
+```
+
+In Vercel, keep **Root Directory** empty / `./` and configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPS_API_KEY` in Environment Variables.

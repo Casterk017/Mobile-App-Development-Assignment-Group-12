@@ -159,8 +159,10 @@ cd Mobile-App-Development-Assignment-Group-12
 
 #### 2. Configure Environment Variables
 
-- **Mobile:** Copy `Android/.env.example` → `Android/.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`)
-- **Web:** Copy `Website/.env.example` → `Website/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)
+- **Mobile:**
+  - Copy `Android/.env.example` → `Android/.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`)
+  - Add `MAPS_API_KEY=<your-google-maps-android-key>` to `Android/android/local.properties`
+- **Web:** Copy `Website/.env.example` → `Website/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_MAPS_API_KEY`)
 - **Backend Seed (Database Owner only):** Copy `supabase/.env.example` → `supabase/.env` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`)
 
 *(Use the base project URL `https://<project-ref>.supabase.co` without `/rest/v1/`.)*
@@ -170,7 +172,7 @@ cd Mobile-App-Development-Assignment-Group-12
 ```bash
 cd Android
 flutter pub get
-flutter run
+flutter run -t lib/UserDashboard/UserDashboard.dart
 ```
 
 #### 4. Run the Admin Website (in a separate terminal)
@@ -183,7 +185,26 @@ npm run dev
 
 *(Run `npm run build` to verify TypeScript type-checking and production Vite bundling.)*
 
-#### 5. Pre-Seeded Test Accounts (Default Password: `CampusSafe123!`)
+#### 5. Deploy Website Only to Vercel (`campussafe.git`)
+
+The Vercel deployment is connected to the standalone repository **`https://github.com/Casterk017/campussafe.git`**, which mirrors **only** the `website/` folder at its repository root.
+
+First-time setup (once per machine):
+```bash
+git remote add campussafe https://github.com/Casterk017/campussafe.git
+```
+
+Whenever you commit new changes under `website/`, push only the `website/` folder to trigger a Vercel redeploy:
+```bash
+git subtree push --prefix=website campussafe main
+```
+
+**Vercel Configuration Checklist:**
+- **Root Directory:** leave empty / `./` (since `package.json`, `index.html`, and `vercel.json` sit at the root of `campussafe.git`).
+- **Environment Variables:** set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPS_API_KEY` in Vercel Project Settings.
+- **Supabase Auth Redirect URLs:** add your Vercel reset URL (e.g. `https://<your-vercel-domain>/reset-password`) and Android deep link (`campussafe://auth/recovery`) under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
+
+#### 6. Pre-Seeded Test Accounts (Default Password: `CampusSafe123!`)
 
 - **Super Admin:** `superadmin@uts.edu.my`
 - **Department Admins:** `facilities.admin@uts.edu.my`, `cleaner.admin@uts.edu.my`, `parking.admin@uts.edu.my`, `security.admin@uts.edu.my`
