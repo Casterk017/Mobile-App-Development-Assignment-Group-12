@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../database_config.dart';
 import '../database_exception.dart';
+import '../local/offline_database.dart';
 import '../models/database_models.dart';
 
 /// Signup may create an account without creating an authenticated session.
@@ -130,12 +131,19 @@ class AuthService {
     }
   }
 
-  /// Signs out the current user session.
+  /// Signs out the current user session and wipes their user-owned SQLite cache
+  /// and queued offline report drafts (including local photo copies) if open.
   Future<void> signOut() async {
+    final userId = currentUser?.id;
     try {
       await _db.auth.signOut();
     } catch (e) {
       throwMappedDatabaseError(e, fallbackCode: 'signout_failed');
+    }
+    try {
+      await OfflineDatabase.clearUserCacheIfOpen(userId);
+    } catch (_) {
+      // Never block sign-out if local SQLite cleanup fails.
     }
   }
 
@@ -177,10 +185,16 @@ class AuthService {
   }
 
   Future<void> signOutLocalSession() async {
+    final userId = currentUser?.id;
     try {
       await _db.auth.signOut(scope: SignOutScope.local);
     } catch (e) {
       throwMappedDatabaseError(e, fallbackCode: 'signout_failed');
+    }
+    try {
+      await OfflineDatabase.clearUserCacheIfOpen(userId);
+    } catch (_) {
+      // Never block local sign-out if SQLite cleanup fails.
     }
   }
 
