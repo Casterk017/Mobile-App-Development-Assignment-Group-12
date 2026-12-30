@@ -46,7 +46,8 @@ Mobile-App-Development-Assignment-Group-12/
 │   │   ├── 202611250003_rpcs_and_views.sql
 │   │   ├── 202611250004_seed_reference_data.sql
 │   │   ├── 202612110001_staff_start_student_chat.sql
-│   │   └── 202612300001_dynamic_departments_and_admin_signup.sql
+│   │   ├── 202612300001_dynamic_departments_and_admin_signup.sql
+│   │   └── 202612310001_profile_avatars.sql
 │   ├── functions/
 │   │   ├── admin-accounts/index.ts
 │   │   └── register-admin/index.ts
@@ -127,7 +128,7 @@ Mobile-App-Development-Assignment-Group-12/
 - **On-Demand GPS Trust Badge:** Optional reporter GPS coordinates (`reporter_lat`, `reporter_lng`) are verified server-side by a database trigger against `campus_settings` bounds to stamp `is_gps_verified`, without blocking students who submit reports after leaving campus or from areas with weak indoor GPS.
 - **Private Multi-Photo Evidence (`report-attachments`):** Students can attach multiple photos per report, stored in a private bucket and served via short-lived, RBAC-gated signed URLs.
 - **Paginated Report History & Audit Timeline (`report_updates`):** Reports generate sequential tracking codes (`UTS-1001`, etc.), log status transitions (`pending`, `in_progress`, `resolved`, `rejected`) with staff notes, and load newest-first in paginated batches of the **latest 10** (`limit = 10`, `offset = 0`) returning `{ items, totalCount, hasMore }`.
-- **Offline SQLite Cache & Pending Outbox (`Android/lib/Database/local/`):** Opt-in mobile cache for pins, bounds, categories, reports, and recent chats with FIFO offline report queueing and automatic per-user wipe on sign-out.
+- **Offline SQLite Cache & Pending Outbox (`Android/lib/Database/local/`):** Opt-in mobile cache (`campus_safety_cache.db`, schema v2) for pins, bounds, categories, student profile + avatar (`avatar_url` / `avatar_local_path`), reports, and recent chats with FIFO offline report queueing and automatic per-user wipe on sign-out.
 
 ### C. Automated Contribution Ledger & Leaderboards
 
@@ -144,6 +145,7 @@ Mobile-App-Development-Assignment-Group-12/
 ### E. Security, Admin Self-Registration, Account Provisioning & Password Recovery
 
 - **Strict Database Isolation (`Database/` Wrappers):** All Supabase queries, Realtime subscriptions, and typed error handling (`DatabaseException`) are encapsulated inside `Android/lib/Database/` (Dart) and `Website/src/Database/` (TypeScript).
+- **Profile Pictures (`profile-avatars` Storage + `profiles.avatar_url`):** Public-read, owner-write Storage bucket (max 5 MB, JPEG/PNG/WebP, scoped to `{auth.uid()}/...`) backed by `profiles.avatar_url`, leaderboard RPCs (`get_leaderboard` & `get_my_rank`), and SQLite v2 offline profile caching. Both Department Admins and the Super Admin can upload, preview, replace, or remove their profile picture from **My profile** on the web portal, with automatic initials fallback across the topbar, Accounts, Rankings, and Chat.
 - **Admin Sign-Up with Pending Approval (`register-admin` Edge Function):** Staff can request an administrator account directly on `/login` (**Admin Sign Up** tab). The server hardcodes `role = 'admin'` and `department = null` (`email_confirm: true`), holding the account on a **Waiting for department assignment** screen with zero report/chat RLS access until approved.
 - **Real-Time Super Admin Alerts & Department Assignment (`admin-accounts` Edge Function):** When a new unassigned admin signs up, the Super Admin receives live **Notification Bell items, pop-up Toasts, Desktop alerts, an Accounts sidebar badge, and an Overview banner**. In **Accounts**, the Super Admin can assign, change, or unassign departments on `role = 'admin'` accounts (syncing `auth.users.app_metadata` + `public.profiles`), create admins directly, hard-delete accounts (`ON DELETE SET NULL` preserving campus history), and send privacy-preserving password recovery emails. Account roles (`user`, `admin`, `super_admin`) remain strictly immutable.
 
