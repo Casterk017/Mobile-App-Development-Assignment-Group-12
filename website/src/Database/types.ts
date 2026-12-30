@@ -4,8 +4,25 @@
 
 export type UserRole = 'user' | 'admin' | 'super_admin';
 
-/** Fixed 4 admin departments supported by the Campus Safety system. */
-export type AdminDepartment = 'facilities' | 'cleaner' | 'parking' | 'security';
+/**
+ * Admin department key (dynamic — backed by `public.departments`).
+ * Default seeded keys are listed in `DEFAULT_ADMIN_DEPARTMENTS`.
+ */
+export type AdminDepartment = string;
+
+export const DEFAULT_ADMIN_DEPARTMENTS = [
+  'facilities',
+  'cleaner',
+  'parking',
+  'security',
+] as const;
+
+export interface DepartmentRecord {
+  departmentKey: string;
+  displayLabel: string;
+  isActive: boolean;
+  createdAt: string;
+}
 
 export type ReportStatus = 'pending' | 'in_progress' | 'resolved' | 'rejected';
 
@@ -22,6 +39,7 @@ export interface Profile {
   publicAlias: string;
   role: UserRole;
   department: AdminDepartment | null;
+  requestedDepartment: string | null;
   createdAt: string;
   updatedAt: string;
 }

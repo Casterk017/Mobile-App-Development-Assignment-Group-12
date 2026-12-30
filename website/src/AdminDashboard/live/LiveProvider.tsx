@@ -3,7 +3,7 @@
 // automatic refresh of report lists.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { chatService, reportService } from '../../Database'
+import { accountService, chatService, reportService } from '../../Database'
 import type { ChatChannel, Profile, ReportStatus } from '../../Database'
 import { STATUS_LABEL, truncate } from '../format'
 import { LiveContext } from './live'
@@ -32,6 +32,8 @@ export default function LiveProvider({ profile, children }: { profile: Profile; 
   const [channels, setChannels] = useState<ChatChannel[]>([])
   const [channelUnread, setChannelUnread] = useState<Record<string, number>>({})
   const [reportsVersion, setReportsVersion] = useState(0)
+  const [pendingAdminCount, setPendingAdminCount] = useState(0)
+  const [accountsVersion, setAccountsVersion] = useState(0)
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null)
   const [desktopAlerts, setDesktopAlerts] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -134,6 +136,62 @@ export default function LiveProvider({ profile, children }: { profile: Profile; 
   const markOwnReportAction = useCallback((reportId: string) => {
     ownReportsRef.current.set(reportId, Date.now())
   }, [])
+
+  // ---- pending admins (Super Admin only) -------------------------------------
+  const isSuperAdmin = profile.role === 'super_admin'
+  const initialPendingAlertedRef = useRef(false)
+
+  const refreshPendingAdmins = useCallback(async () => {
+    if (!isSuperAdmin) return
+    try {
+      const list = await accountService.listAllAccounts()
+      const pending = list.filter((a) => a.role === 'admin' && !a.department)
+      setPendingAdminCount(pending.length)
+      if (pending.length > 0 && !initialPendingAlertedRef.current) {
+        initialPendingAlertedRef.current = true
+        setNotifications((prev) =>
+          [
+            {
+              id: nextId(),
+              kind: 'status' as const,
+              title: `${pending.length} unassigned admin${pending.length === 1 ? '' : 's'} waiting`,
+              body: 'Open Accounts to assign a department so they can access the portal.',
+              createdAt: new Date().toISOString(),
+              read: false,
+              link: 'accounts',
+            },
+            ...prev,
+          ].slice(0, MAX_NOTIFICATIONS),
+        )
+      }
+    } catch {
+      // non-fatal; AccountsPage will show any error directly
+    }
+  }, [isSuperAdmin])
+
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    let unsubscribe: (() => void) | undefined
+    const timer = setTimeout(() => {
+      void refreshPendingAdmins()
+      unsubscribe = accountService.subscribeToProfiles((event) => {
+        setAccountsVersion((v) => v + 1)
+        if (event.eventType === 'INSERT' && event.profile?.role === 'admin' && !event.profile.department) {
+          pushNotification({
+            kind: 'status',
+            title: 'New admin awaiting department',
+            body: `${event.profile.displayName} (${event.profile.email}) signed up — assign a department in Accounts.`,
+            link: 'accounts',
+          })
+        }
+        void refreshPendingAdmins()
+      })
+    }, 0)
+    return () => {
+      clearTimeout(timer)
+      unsubscribe?.()
+    }
+  }, [isSuperAdmin, pushNotification, refreshPendingAdmins])
 
   // ---- realtime: reports -----------------------------------------------------
   useEffect(() => {
@@ -249,6 +307,9 @@ export default function LiveProvider({ profile, children }: { profile: Profile; 
       channelUnread,
       setActiveChannel,
       subscribeMessages,
+      pendingAdminCount,
+      accountsVersion,
+      refreshPendingAdmins,
     }),
     [
       notifications,
@@ -267,6 +328,9 @@ export default function LiveProvider({ profile, children }: { profile: Profile; 
       channelUnread,
       setActiveChannel,
       subscribeMessages,
+      pendingAdminCount,
+      accountsVersion,
+      refreshPendingAdmins,
     ],
   )
 

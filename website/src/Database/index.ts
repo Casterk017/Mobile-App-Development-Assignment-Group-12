@@ -10,6 +10,7 @@ export * from './types';
 
 export * as authService from './services/authService';
 export * as categoryService from './services/categoryService';
+export * as departmentService from './services/departmentService';
 export * as pinService from './services/pinService';
 export * as reportService from './services/reportService';
 export * as accountService from './services/accountService';

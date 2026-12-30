@@ -45,7 +45,7 @@ export async function getActiveCategoryMappings(): Promise<CategoryMapping[]> {
 }
 
 /**
- * Super Admin: Creates a new dynamic report category mapped to one of the 4 fixed departments.
+ * Super Admin: Creates a new dynamic report category mapped to an admin department.
  */
 export async function createCategoryMapping(
   categoryKey: string,
@@ -80,10 +80,91 @@ export async function createCategoryMapping(
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new DatabaseException(
+          'duplicate_category',
+          `Category "${normalizedKey}" already exists.`,
+          error,
+        );
+      }
+      throw error;
+    }
     return mapCategory(data as Record<string, unknown>);
   } catch (err) {
     throwMappedDatabaseError(err, 'create_category_failed');
+  }
+}
+
+export interface UpdateCategoryMappingInput {
+  displayLabel?: string;
+  department?: AdminDepartment;
+  isActive?: boolean;
+}
+
+/**
+ * Super Admin: Updates a category's display label, routed department, and/or active state.
+ */
+export async function updateCategoryMapping(
+  categoryKey: string,
+  patch: UpdateCategoryMappingInput,
+): Promise<CategoryMapping> {
+  try {
+    const payload: Record<string, unknown> = {};
+    if (patch.displayLabel !== undefined) {
+      const trimmed = patch.displayLabel.trim();
+      if (!trimmed || trimmed.length > 80) {
+        throw new DatabaseException(
+          'invalid_display_label',
+          'Display label must be between 1 and 80 characters.',
+        );
+      }
+      payload.display_label = trimmed;
+    }
+    if (patch.department !== undefined) {
+      payload.department = patch.department.trim();
+    }
+    if (patch.isActive !== undefined) {
+      payload.is_active = patch.isActive;
+    }
+
+    const { data, error } = await getSupabaseClient()
+      .from('category_department_map')
+      .update(payload)
+      .eq('category_key', categoryKey.trim())
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapCategory(data as Record<string, unknown>);
+  } catch (err) {
+    throwMappedDatabaseError(err, 'update_category_failed');
+  }
+}
+
+/**
+ * Super Admin: Safely deletes an unused category.
+ * If historical reports reference this category (`23503`), throws `category_in_use`.
+ */
+export async function deleteCategoryMapping(categoryKey: string): Promise<void> {
+  try {
+    const { error } = await getSupabaseClient()
+      .from('category_department_map')
+      .delete()
+      .eq('category_key', categoryKey.trim());
+
+    if (error) {
+      if ((error as { code?: string }).code === '23503') {
+        throw new DatabaseException(
+          'category_in_use',
+          'This category has existing reports and cannot be deleted. Deactivate it instead.',
+          error,
+        );
+      }
+      throw error;
+    }
+  } catch (err) {
+    throwMappedDatabaseError(err, 'delete_category_failed');
   }
 }
 

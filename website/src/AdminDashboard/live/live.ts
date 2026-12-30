@@ -50,6 +50,13 @@ export interface LiveState {
   channelUnread: Record<string, number>
   setActiveChannel: (channelId: string | null) => void
   subscribeMessages: (listener: (event: ChatEvent) => void) => () => void
+
+  // accounts (Super Admin)
+  /** Number of regular admins whose department has not been assigned yet. */
+  pendingAdminCount: number
+  /** Goes up by 1 whenever any profile row changes in real time. */
+  accountsVersion: number
+  refreshPendingAdmins: () => Promise<void>
 }
 
 export const LiveContext = createContext<LiveState | null>(null)

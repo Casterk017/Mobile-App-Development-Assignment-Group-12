@@ -1,12 +1,31 @@
 // Small helpers shared by all pages: labels, dates, error text.
 import { DatabaseException } from '../Database'
-import type { AdminDepartment, ReportStatus, UserRole } from '../Database'
+import type { DepartmentRecord, ReportStatus, UserRole } from '../Database'
 
-export const DEPARTMENT_LABEL: Record<AdminDepartment, string> = {
+export const DEPARTMENT_LABEL: Record<string, string> = {
   facilities: 'Facilities',
   cleaner: 'Cleaner',
   parking: 'Parking',
   security: 'Security',
+}
+
+/**
+ * Formats any dynamic department key into a human-friendly label.
+ * Checks loaded `departments` first, then default known labels, then title-cases the key.
+ */
+export function formatDepartmentLabel(
+  key: string | null | undefined,
+  departments?: DepartmentRecord[] | null,
+): string {
+  if (!key) return ''
+  const match = departments?.find((d) => d.departmentKey === key)
+  if (match) return match.displayLabel
+  if (DEPARTMENT_LABEL[key]) return DEPARTMENT_LABEL[key]
+  return key
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
 }
 
 export const STATUS_LABEL: Record<ReportStatus, string> = {

@@ -5,20 +5,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { chatService } from '../../Database'
-import type { AdminDepartment, ChatChannel, ChatMessage, UserRole } from '../../Database'
+import { DEFAULT_ADMIN_DEPARTMENTS, chatService, departmentService } from '../../Database'
+import type { AdminDepartment, ChatChannel, ChatMessage, DepartmentRecord, UserRole } from '../../Database'
 import { getChannelPeers, listStaff, listStudents, openStudentChat } from '../api'
 import type { Person } from '../api'
 import { useProfile } from '../auth/auth'
 import Icon from '../components/Icons'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import { Avatar, Chip, EmptyState, ErrorBox, Spinner } from '../components/Ui'
-import { DEPARTMENT_LABEL, ROLE_LABEL, formatDay, formatTime, sameDay, shortId, timeAgo, truncate } from '../format'
+import { ROLE_LABEL, formatDay, formatDepartmentLabel, formatTime, sameDay, shortId, timeAgo, truncate } from '../format'
 import { useAsync } from '../hooks/useAsync'
 import { personLabel, usePeople } from '../hooks/usePeople'
 import { useLive } from '../live/live'
 
-const DEPARTMENTS: AdminDepartment[] = ['facilities', 'cleaner', 'parking', 'security']
+const FALLBACK_DEPARTMENTS: AdminDepartment[] = [...DEFAULT_ADMIN_DEPARTMENTS]
 
 /** Lower-case and drop spaces, dashes and a leading "ID" so "ID F60E-8169" finds "f60e8169...". */
 function squash(text: string): string {
@@ -264,7 +264,7 @@ function NewStaffChatDialog({
                   <strong>{p.name}</strong>
                   <small>
                     {ROLE_LABEL[p.role]}
-                    {p.department ? ` · ${DEPARTMENT_LABEL[p.department]}` : ''}
+                    {p.department ? ` · ${formatDepartmentLabel(p.department)}` : ''}
                   </small>
                 </span>
                 {busy === p.id && <span className="spinner" />}
@@ -285,22 +285,28 @@ function NewStaffChatDialog({
 function NewStudentChatDialog({
   me,
   channels,
+  departments,
   onClose,
   onOpen,
 }: {
   me: { role: UserRole; department: AdminDepartment | null }
   channels: ChatChannel[]
+  departments: DepartmentRecord[]
   onClose: () => void
   onOpen: (channelId: string) => void
 }) {
   const students = useAsync(() => listStudents(), [])
   const [search, setSearch] = useState('')
-  const [dept, setDept] = useState<AdminDepartment>(me.department ?? 'facilities')
+  const activeDeptKeys =
+    departments.filter((d) => d.isActive).map((d) => d.departmentKey).length > 0
+      ? departments.filter((d) => d.isActive).map((d) => d.departmentKey)
+      : FALLBACK_DEPARTMENTS
+  const [dept, setDept] = useState<AdminDepartment>(me.department ?? activeDeptKeys[0] ?? 'facilities')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const isSuper = me.role === 'super_admin'
-  const department: AdminDepartment = isSuper ? dept : (me.department ?? 'facilities')
+  const department: AdminDepartment = isSuper ? dept : (me.department ?? activeDeptKeys[0] ?? 'facilities')
 
   const q = search.trim().toLowerCase()
   const key = squash(search)
@@ -333,7 +339,7 @@ function NewStudentChatDialog({
   return (
     <Modal
       title="New student chat"
-      subtitle={`Choose a student to talk to · ${DEPARTMENT_LABEL[department]} support`}
+      subtitle={`Choose a student to talk to · ${formatDepartmentLabel(department, departments)} support`}
       onClose={onClose}
       width={480}
     >
@@ -350,9 +356,9 @@ function NewStudentChatDialog({
 
       {isSuper && (
         <div className="dept-chips">
-          {DEPARTMENTS.map((d) => (
+          {activeDeptKeys.map((d) => (
             <button key={d} type="button" className={dept === d ? 'tab active' : 'tab'} onClick={() => setDept(d)}>
-              {DEPARTMENT_LABEL[d]}
+              {formatDepartmentLabel(d, departments)}
             </button>
           ))}
         </div>
@@ -408,6 +414,9 @@ export default function ChatPage() {
   const ensuredStaffChat = useRef(false)
 
   const isSuper = profile.role === 'super_admin'
+  const departmentsRes = useAsync(() => departmentService.getAllDepartments(), [])
+  const departments = departmentsRes.data ?? []
+  const deptKeys = departments.length > 0 ? departments.map((d) => d.departmentKey) : FALLBACK_DEPARTMENTS
   const channels = live.channels
   const community = channels.find((c) => c.type === 'community')
   const staffChannels = channels.filter((c) => c.type === 'admin_super_admin')
@@ -441,7 +450,7 @@ export default function ChatPage() {
   }
   const subtitleOf = (c: ChatChannel): string => {
     if (c.type === 'community') return 'Group chat · all students and staff'
-    if (c.type === 'user_admin') return `${c.department ? DEPARTMENT_LABEL[c.department] : ''} support · started ${timeAgo(c.createdAt)}`
+    if (c.type === 'user_admin') return `${c.department ? formatDepartmentLabel(c.department, departments) : ''} support · started ${timeAgo(c.createdAt)}`
     return 'Private staff chat'
   }
 
@@ -536,9 +545,9 @@ export default function ChatPage() {
         </div>
         {isSuper && (
           <div className="dept-chips">
-            {(['all', ...DEPARTMENTS] as const).map((d) => (
+            {(['all', ...deptKeys] as const).map((d) => (
               <button key={d} type="button" className={dept === d ? 'tab active' : 'tab'} onClick={() => setDept(d)}>
-                {d === 'all' ? 'All' : DEPARTMENT_LABEL[d]}
+                {d === 'all' ? 'All' : formatDepartmentLabel(d, departments)}
               </button>
             ))}
           </div>
@@ -577,6 +586,7 @@ export default function ChatPage() {
         <NewStudentChatDialog
           me={{ role: profile.role, department: profile.department }}
           channels={channels}
+          departments={departments}
           onClose={() => setNewStudentChat(false)}
           onOpen={(id) => {
             setNewStudentChat(false)

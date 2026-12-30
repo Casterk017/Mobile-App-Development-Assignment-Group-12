@@ -4,7 +4,7 @@ import { changeMyPassword, clearPeopleCache, updateMyProfile } from '../api'
 import { useAuth, useProfile } from '../auth/auth'
 import { Chip, CopyButton, Avatar } from '../components/Ui'
 import { Modal } from '../components/Modal'
-import { DEPARTMENT_LABEL, ROLE_LABEL, errorMessage, formatDateTime } from '../format'
+import { ROLE_LABEL, errorMessage, formatDateTime, formatDepartmentLabel } from '../format'
 import { useLive } from '../live/live'
 
 export default function ProfileDialog({ onClose }: { onClose: () => void }) {
@@ -82,7 +82,7 @@ export default function ProfileDialog({ onClose }: { onClose: () => void }) {
           <strong>{profile.displayName}</strong>
           <div className="chip-row">
             <Chip tone="primary">{ROLE_LABEL[profile.role]}</Chip>
-            {profile.department && <Chip>{DEPARTMENT_LABEL[profile.department]}</Chip>}
+            {profile.department && <Chip>{formatDepartmentLabel(profile.department)}</Chip>}
           </div>
         </div>
       </div>

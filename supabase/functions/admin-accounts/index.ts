@@ -1,6 +1,7 @@
 // Supabase Edge Function: admin-accounts
 // Privileged Super Admin account management using server-side SUPABASE_SERVICE_ROLE_KEY.
-// Deploy with: supabase functions deploy admin-accounts
+// Roles are strictly fixed (user, admin, super_admin never mix).
+// Deploy with: npx supabase functions deploy admin-accounts
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
@@ -9,8 +10,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-
-const VALID_DEPARTMENTS = new Set(['facilities', 'cleaner', 'parking', 'security']);
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -91,7 +90,7 @@ Deno.serve(async (req: Request) => {
       case 'list_accounts': {
         const { data: profiles, error } = await adminClient
           .from('profiles')
-          .select('id, email, display_name, public_alias, role, department, created_at, updated_at')
+          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
           .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -103,7 +102,7 @@ Deno.serve(async (req: Request) => {
         const password = String(payload.password ?? '');
         const displayName = String(payload.displayName ?? '').trim();
         const publicAlias = String(payload.publicAlias ?? displayName).trim();
-        const department = String(payload.department ?? '').trim();
+        const department = String(payload.department ?? '').trim().toLowerCase() || null;
 
         if (!email || !password || password.length < 8) {
           return jsonResponse(
@@ -117,11 +116,22 @@ Deno.serve(async (req: Request) => {
             400,
           );
         }
-        if (!VALID_DEPARTMENTS.has(department)) {
-          return jsonResponse(
-            { error: 'validation_error', message: 'Department must be facilities, cleaner, parking, or security.' },
-            400,
-          );
+
+        if (department) {
+          const { data: dept, error: deptError } = await adminClient
+            .from('departments')
+            .select('department_key')
+            .eq('department_key', department)
+            .eq('is_active', true)
+            .maybeSingle();
+
+          if (deptError) throw deptError;
+          if (!dept) {
+            return jsonResponse(
+              { error: 'validation_error', message: 'Selected department is not valid or active.' },
+              400,
+            );
+          }
         }
 
         const { data: created, error: createError } = await adminClient.auth.admin.createUser({
@@ -139,15 +149,88 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        // Fetch synced profile row created by handle_new_user trigger
         const { data: profile, error: fetchError } = await adminClient
           .from('profiles')
-          .select('id, email, display_name, public_alias, role, department, created_at, updated_at')
+          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
           .eq('id', created.user.id)
           .single();
 
         if (fetchError) throw fetchError;
         return jsonResponse({ account: profile }, 201);
+      }
+
+      case 'assign_department': {
+        const userId = String(payload.userId ?? '').trim();
+        const rawDept = payload.department;
+        const department =
+          rawDept === null || rawDept === undefined || String(rawDept).trim() === ''
+            ? null
+            : String(rawDept).trim().toLowerCase();
+
+        if (!userId) {
+          return jsonResponse({ error: 'validation_error', message: 'userId is required.' }, 400);
+        }
+
+        // Verify target account exists and is strictly a regular admin (roles never mix)
+        const { data: target, error: targetError } = await adminClient
+          .from('profiles')
+          .select('id, role')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (targetError) throw targetError;
+        if (!target) {
+          return jsonResponse({ error: 'not_found', message: 'Account not found.' }, 404);
+        }
+        if (target.role !== 'admin') {
+          return jsonResponse(
+            {
+              error: 'invalid_target_role',
+              message: 'Departments can only be assigned to admin accounts. Roles cannot be changed.',
+            },
+            400,
+          );
+        }
+
+        if (department !== null) {
+          const { data: dept, error: deptError } = await adminClient
+            .from('departments')
+            .select('department_key')
+            .eq('department_key', department)
+            .eq('is_active', true)
+            .maybeSingle();
+
+          if (deptError) throw deptError;
+          if (!dept) {
+            return jsonResponse(
+              { error: 'validation_error', message: 'Selected department is not valid or active.' },
+              400,
+            );
+          }
+        }
+
+        const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(userId, {
+          app_metadata: { role: 'admin', department },
+        });
+        if (authUpdateError) {
+          return jsonResponse(
+            { error: 'assign_failed', message: authUpdateError.message },
+            400,
+          );
+        }
+
+        const { data: updatedProfile, error: profileUpdateError } = await adminClient
+          .from('profiles')
+          .update({
+            department,
+            requested_department: department ? null : undefined,
+          })
+          .eq('id', userId)
+          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
+          .single();
+
+        if (profileUpdateError) throw profileUpdateError;
+        return jsonResponse({ account: updatedProfile });
       }
 
       case 'delete_account': {
@@ -181,7 +264,6 @@ Deno.serve(async (req: Request) => {
           return jsonResponse({ error: 'validation_error', message: 'email is required.' }, 400);
         }
 
-        // Sends a password recovery email via Supabase Auth without exposing passwords.
         const { error: resetError } = await adminClient.auth.resetPasswordForEmail(email, {
           redirectTo,
         });

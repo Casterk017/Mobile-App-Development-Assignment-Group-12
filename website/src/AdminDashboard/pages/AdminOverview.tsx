@@ -7,7 +7,7 @@ import { useProfile } from '../auth/auth'
 import { StackedBar } from '../components/Charts'
 import RankingCard, { PeriodToggle } from '../components/RankingCard'
 import { EmptyState, ErrorBox, Spinner, StatCard } from '../components/Ui'
-import { DEPARTMENT_LABEL, timeAgo } from '../format'
+import { formatDepartmentLabel, timeAgo } from '../format'
 import { useAsync } from '../hooks/useAsync'
 import { useLive } from '../live/live'
 
@@ -34,7 +34,7 @@ export default function AdminOverview() {
   const mine = useAsync(() => leaderboardService.getMyRank(period), [period, v])
 
   const s = stats.data
-  const dept = profile.department ? DEPARTMENT_LABEL[profile.department] : 'Admin'
+  const dept = profile.department ? formatDepartmentLabel(profile.department) : 'Admin'
 
   return (
     <div className="stack">

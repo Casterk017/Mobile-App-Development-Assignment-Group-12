@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { LeaderboardEntry, RankingPeriod } from '../../Database'
-import { DEPARTMENT_LABEL } from '../format'
+import { formatDepartmentLabel } from '../format'
 import { Avatar, EmptyState, ErrorBox, Spinner } from './Ui'
 
 export function PeriodToggle({
@@ -71,7 +71,7 @@ export default function RankingCard({
                   {e.publicAlias}
                   {e.profileId === meId && <em> (you)</em>}
                 </strong>
-                {e.department && <small>{DEPARTMENT_LABEL[e.department]}</small>}
+                {e.department && <small>{formatDepartmentLabel(e.department)}</small>}
               </span>
               <span className="rank-score">
                 <strong>{e.verifiedContributions}</strong>

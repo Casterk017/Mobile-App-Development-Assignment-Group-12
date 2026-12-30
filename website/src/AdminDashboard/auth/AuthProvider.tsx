@@ -67,7 +67,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshProfile = useCallback(async () => {
-    const p = await authService.getCurrentProfile()
+    const p = await authService.refreshSessionAndProfile()
     setProfile(p)
   }, [])
 

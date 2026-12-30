@@ -1,24 +1,30 @@
-// Overview for the Super Admin: system-wide analytics + both rankings.
+// Overview for the Super Admin: system-wide analytics, system config modal, + both rankings.
 import { useState } from 'react'
-import { categoryService, leaderboardService, reportService } from '../../Database'
+import { Link } from 'react-router-dom'
+import { categoryService, departmentService, leaderboardService, reportService } from '../../Database'
 import type { AdminDepartment, RankingPeriod } from '../../Database'
 import { useProfile } from '../auth/auth'
 import { BarList, DonutChart } from '../components/Charts'
+import Icon from '../components/Icons'
 import RankingCard, { PeriodToggle } from '../components/RankingCard'
 import { ErrorBox, Spinner, StatCard } from '../components/Ui'
-import { DEPARTMENT_LABEL } from '../format'
+import { formatDepartmentLabel } from '../format'
 import { useAsync } from '../hooks/useAsync'
 import { useLive } from '../live/live'
+import SystemConfigModal from './SystemConfigModal'
 
 export default function SuperOverview() {
   const profile = useProfile()
   const live = useLive()
   const v = live.reportsVersion
   const [period, setPeriod] = useState<RankingPeriod>('monthly')
+  const [configOpen, setConfigOpen] = useState(false)
+  const [configVersion, setConfigVersion] = useState(0)
 
   const stats = useAsync(() => reportService.getDashboardStats(), [v])
-  const cats = useAsync(() => categoryService.getAllCategoryMappings(), [])
-  const catKey = (cats.data ?? []).map((c) => c.categoryKey).join(',')
+  const cats = useAsync(() => categoryService.getAllCategoryMappings(), [configVersion])
+  const depts = useAsync(() => departmentService.getAllDepartments(), [configVersion])
+  const catKey = (cats.data ?? []).map((c) => `${c.categoryKey}:${c.department}:${c.displayLabel}`).join(',')
 
   // Exact counts per category (total + resolved), then grouped by department.
   const perCategory = useAsync(async () => {
@@ -50,7 +56,7 @@ export default function SuperOverview() {
   const deptItems = [...byDept.entries()]
     .sort((a, b) => b[1].total - a[1].total)
     .map(([dept, n]) => ({
-      label: `${DEPARTMENT_LABEL[dept]} admin`,
+      label: `${formatDepartmentLabel(dept, depts.data)} admin`,
       value: n.total,
       secondary: n.resolved,
     }))
@@ -60,7 +66,7 @@ export default function SuperOverview() {
     .map((row) => ({
       label: row.category.displayLabel,
       value: row.total,
-      note: DEPARTMENT_LABEL[row.category.department],
+      note: formatDepartmentLabel(row.category.department, depts.data),
     }))
 
   return (
@@ -75,8 +81,30 @@ export default function SuperOverview() {
               : 'Loading the latest numbers…'}
           </p>
         </div>
-        <PeriodToggle value={period} onChange={setPeriod} />
+        <div className="hero-actions">
+          <button type="button" className="btn btn-light" onClick={() => setConfigOpen(true)}>
+            <Icon name="sliders" size={16} /> Categories &amp; departments
+          </button>
+          <PeriodToggle value={period} onChange={setPeriod} />
+        </div>
       </section>
+
+      {live.pendingAdminCount > 0 && (
+        <section className="pending-banner" role="status">
+          <span className="pending-banner-icon">
+            <Icon name="alert" size={20} />
+          </span>
+          <div className="pending-banner-text">
+            <strong>
+              {live.pendingAdminCount} new admin {live.pendingAdminCount === 1 ? 'account is' : 'accounts are'} awaiting department assignment
+            </strong>
+            <span>Assign a department in Accounts so they can sign in to their dashboard.</span>
+          </div>
+          <Link to="/superadmin/accounts" className="btn btn-primary btn-sm">
+            Review in Accounts
+          </Link>
+        </section>
+      )}
 
       {stats.error && <ErrorBox message={stats.error} onRetry={stats.reload} />}
 
@@ -133,6 +161,9 @@ export default function SuperOverview() {
             <h3>Reports by category</h3>
             <p className="muted">What people report most</p>
           </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfigOpen(true)}>
+            <Icon name="sliders" size={15} /> Manage
+          </button>
         </header>
         {!perCategory.data ? <Spinner /> : <BarList items={catItems} primaryName="Reports" />}
       </section>
@@ -156,6 +187,13 @@ export default function SuperOverview() {
           error={students.error}
         />
       </div>
+
+      {configOpen && (
+        <SystemConfigModal
+          onClose={() => setConfigOpen(false)}
+          onChanged={() => setConfigVersion((n) => n + 1)}
+        />
+      )}
     </div>
   )
 }

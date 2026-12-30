@@ -6,8 +6,9 @@ import { homeFor } from './routes'
 
 /**
  * Blocks a page until the right kind of admin is logged in.
- * - not logged in           -> /login
- * - admin on a super page   -> sent back to /admin (and the other way round)
+ * - not logged in                     -> /login
+ * - unassigned admin (no department)  -> /login (shows "Waiting for Department Assignment")
+ * - admin on a super page             -> sent back to /admin (and the other way round)
  */
 export default function ProtectedRoute({
   role,
@@ -26,6 +27,7 @@ export default function ProtectedRoute({
     )
   }
   if (!profile) return <Navigate to="/login" replace />
+  if (profile.role === 'admin' && !profile.department) return <Navigate to="/login" replace />
   if (profile.role !== role) return <Navigate to={homeFor(profile.role)} replace />
   return <>{children}</>
 }

@@ -11,6 +11,7 @@ function mapProfile(row: Record<string, unknown>): Profile {
     publicAlias: String(row.public_alias),
     role: row.role as UserRole,
     department: (row.department as AdminDepartment | null) ?? null,
+    requestedDepartment: row.requested_department ? String(row.requested_department) : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -79,6 +80,21 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     return data ? mapProfile(data as Record<string, unknown>) : null;
   } catch (err) {
     throwMappedDatabaseError(err, 'fetch_profile_failed');
+  }
+}
+
+/**
+ * Forces a Supabase Auth session refresh so updated `app_metadata` claims
+ * (such as a newly assigned admin department) take effect immediately in RLS,
+ * then returns the latest profile.
+ */
+export async function refreshSessionAndProfile(): Promise<Profile | null> {
+  try {
+    const supabase = getSupabaseClient();
+    await supabase.auth.refreshSession().catch(() => undefined);
+    return await getCurrentProfile();
+  } catch (err) {
+    throwMappedDatabaseError(err, 'refresh_profile_failed');
   }
 }
 

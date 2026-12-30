@@ -5,7 +5,7 @@ import Icon from '../components/Icons'
 import type { IconName } from '../components/Icons'
 import { NotificationBell, ToastViewport } from '../components/Notifications'
 import { Avatar } from '../components/Ui'
-import { DEPARTMENT_LABEL, ROLE_LABEL } from '../format'
+import { ROLE_LABEL, formatDepartmentLabel } from '../format'
 import LiveProvider from '../live/LiveProvider'
 import { useLive } from '../live/live'
 import { useTheme } from '../useTheme'
@@ -54,7 +54,7 @@ function Shell() {
           </span>
           <div className="brand-text">
             <strong>Campus Safety</strong>
-            <small>{isSuper ? 'Super Admin' : `${profile.department ? DEPARTMENT_LABEL[profile.department] : ''} Admin`}</small>
+            <small>{isSuper ? 'Super Admin' : `${profile.department ? formatDepartmentLabel(profile.department) : ''} Admin`}</small>
           </div>
         </div>
         <nav>
@@ -63,6 +63,11 @@ function Shell() {
               <Icon name={item.icon} />
               <span>{item.label}</span>
               {item.icon === 'chat' && chatUnread > 0 && <span className="nav-badge">{chatUnread > 9 ? '9+' : chatUnread}</span>}
+              {item.icon === 'users' && live.pendingAdminCount > 0 && (
+                <span className="nav-badge nav-badge-warn" title="Unassigned admins awaiting department">
+                  {live.pendingAdminCount > 9 ? '9+' : live.pendingAdminCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
