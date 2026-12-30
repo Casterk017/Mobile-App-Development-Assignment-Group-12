@@ -1,11 +1,12 @@
 # Website Database Module (`Website/src/Database/`)
 
-Strongly typed TypeScript Supabase wrappers for the Web Admin & Super Admin Portal (`AdminDashboard/` and `Website/src/Report/`).
+Strongly typed TypeScript Supabase wrappers for the Web Admin & Super Admin Portal (`AdminDashboard/`, `Landing/`, and `Website/src/Report/`).
 
 ## 1. Local Setup
 
 1. Copy `Website/.env.example` → `Website/.env` and fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPS_API_KEY` (for the Super Admin Google Maps page).
-2. Install dependencies and run the dev server inside `Website/`:
+2. Optional landing-page overrides: `VITE_APK_DOWNLOAD_URL` and `VITE_APK_VERSION` (defaults to the latest GitHub Release APK).
+3. Install dependencies and run the dev server inside `Website/`:
    ```bash
    cd Website
    npm install
@@ -19,6 +20,7 @@ Strongly typed TypeScript Supabase wrappers for the Web Admin & Super Admin Port
 import {
   authService,
   categoryService,
+  departmentService,
   pinService,
   reportService,
   accountService,
@@ -26,8 +28,9 @@ import {
   chatService,
 } from '../Database';
 
-// 1. Login gate, self-profile & directory helpers
+// 1. Login gate, session JWT refresh, self-profile & directory helpers
 const profile = await authService.signInAdmin(email, password);
+const refreshed = await authService.refreshSessionAndProfile(); // picks up newly assigned department claims
 await authService.updateMyProfile({ displayName: 'Encik Hafiz', publicAlias: 'Facilities Admin' });
 await authService.changeMyPassword('NewSecurePass123!');
 const staff = await authService.listStaffProfiles();
@@ -43,22 +46,44 @@ const details = await reportService.getReportDetails(page.items[0].id);
 await reportService.updateReportStatus(reportId, 'resolved', 'Handrail tightened and verified.');
 await reportService.deleteReport(reportId); // Super Admin only (RLS enforced)
 
-// 4. Super Admin: Dynamic category management
-await categoryService.createCategoryMapping('wifi', 'Campus Wi-Fi Outage', 'facilities');
-await categoryService.updateCategoryDepartment('wifi', 'facilities');
+// 4. Super Admin: Dynamic category & department management (safe delete + archive)
+const depts = await departmentService.getAllDepartments();
+const activeDepts = await departmentService.getActiveDepartments(); // also readable on /login
+await departmentService.createDepartment('it_support', 'IT Support');
+await departmentService.updateDepartment('it_support', { displayLabel: 'Campus IT', isActive: true });
+await departmentService.deleteDepartment('it_support'); // throws DatabaseException('department_in_use') if referenced
+
+await categoryService.createCategoryMapping('wifi', 'Campus Wi-Fi Outage', 'it_support');
+await categoryService.updateCategoryMapping('wifi', { displayLabel: 'Wi-Fi Outage', department: 'facilities' });
 await categoryService.toggleCategoryActive('wifi', false);
+await categoryService.deleteCategoryMapping('wifi'); // throws DatabaseException('category_in_use') if referenced
 
 // 5. Super Admin: Pin management & expandable campus bounds
 const imageUrl = await pinService.uploadPinImage(file, 'pin_block_5');
 await pinService.deletePresetPin('pin_old_shed');
 await pinService.updateCampusBounds({ minLat: 2.339, maxLat: 2.3435, minLng: 111.841, maxLng: 111.851 });
 
-// 6. Super Admin: Account management (Edge Function `admin-accounts`)
-const accounts = await accountService.listAllAccounts();
-await accountService.sendAccountRecoveryEmail('student@student.uts.edu.my');
+// 6. Admin Sign-Up (`register-admin`) & Super Admin Account Management (`admin-accounts`)
+await accountService.registerAdminAccount({
+  email: 'newstaff@uts.edu.my',
+  password: 'Password123!',
+  displayName: 'New Staff',
+  requestedDepartment: 'facilities',
+}); // creates pending admin (role = 'admin', department = null)
 
-// 7. Chat, Staff-Initiated Student Support & Moderation
-const deptThreads = await chatService.getDepartmentStudentChats(); // Super Admin can pass 'facilities' etc.
+const accounts = await accountService.listAllAccounts();
+await accountService.assignAdminDepartment(adminUserId, 'facilities'); // or null to unassign (admin role only)
+await accountService.sendAccountRecoveryEmail('student@student.uts.edu.my');
+const unsubProfiles = accountService.subscribeToProfiles((evt) => {
+  // live alerts when new unassigned admins sign up
+});
+
+// 7. Leaderboards (Admin rankings accessible to both admin & super_admin)
+const adminRanks = await leaderboardService.getAdminRankings('monthly', 10);
+const studentRanks = await leaderboardService.getUserRankings('monthly', 10);
+
+// 8. Chat, Staff-Initiated Student Support & Moderation
+const deptThreads = await chatService.getDepartmentStudentChats(); // Super Admin can pass a department key
 const studentThread = await chatService.getOrCreateStudentChannel(studentId, 'facilities');
 const peerMap = await chatService.getChannelMemberIds(staffChannelIds);
 await chatService.deleteMessage(messageId); // Admin: community only; Super Admin: community + user_admin
