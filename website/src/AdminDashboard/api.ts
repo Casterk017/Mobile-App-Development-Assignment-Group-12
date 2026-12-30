@@ -26,6 +26,7 @@ export interface Person {
   email: string
   role: UserRole
   department: AdminDepartment | null
+  avatarUrl: string | null
 }
 
 function toException(err: unknown, code: string): DatabaseException {
@@ -51,6 +52,7 @@ function personFromProfile(p: Profile): Person {
     email: p.email,
     role: p.role,
     department: p.department,
+    avatarUrl: p.avatarUrl,
   }
 }
 
@@ -62,6 +64,7 @@ function personFromRow(row: Record<string, unknown>): Person {
     email: String(row.email ?? ''),
     role: row.role as UserRole,
     department: (row.department as AdminDepartment | null) ?? null,
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
   }
 }
 

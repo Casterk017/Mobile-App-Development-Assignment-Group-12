@@ -8,6 +8,7 @@ function mapEntry(row: Record<string, unknown>): LeaderboardEntry {
     rank: Number(row.rank),
     publicAlias: String(row.public_alias),
     department: (row.department as AdminDepartment | null) ?? null,
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
     points: Number(row.points),
     verifiedContributions: Number(row.verified_contributions),
   };

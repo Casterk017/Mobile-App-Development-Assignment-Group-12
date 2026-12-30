@@ -19,6 +19,7 @@ Or paste the migrations in order in the Supabase Dashboard **SQL Editor**:
 4. `migrations/202611250004_seed_reference_data.sql` — Default UTS bounds (`campus_settings`), all 19 UTS preset pins, 6 initial `category_department_map` rows, and default `Campus Safety Circle` community channel.
 5. `migrations/202612110001_staff_start_student_chat.sql` — `list_students_for_chat` and `get_or_create_student_chat` RPCs allowing staff (`admin` for own department, `super_admin` for any department) to initiate student support chats.
 6. `migrations/202612300001_dynamic_departments_and_admin_signup.sql` — Dynamic `public.departments` table (replaces hardcoded 4-department `CHECK` constraints with `ON UPDATE CASCADE ON DELETE RESTRICT` foreign keys), pending-approval admin support (`role = 'admin'`, `department = NULL`, `requested_department`), immutable `profiles.role` trigger guard, Super Admin `DELETE` policy on `category_department_map`, `get_leaderboard` update allowing regular admins to view Admin rankings, and `supabase_realtime` publication on `public.profiles` for live pending-admin notifications.
+7. `migrations/202612310001_profile_avatars.sql` — Adds nullable `profiles.avatar_url`, creates the public-read / owner-write `profile-avatars` Storage bucket (5 MB max, `jpeg`/`png`/`webp`, path `{auth.uid()}/avatar_{timestamp}.{ext}`), and adds `avatar_url` to `get_leaderboard` and `get_my_rank`.
 
 ## 2. Deploy Edge Functions
 
@@ -31,7 +32,7 @@ npx supabase functions deploy admin-accounts
 ```
 
 - **`register-admin`** (public, `--no-verify-jwt`): Validates email, password (min 8 chars), display name, and optional `requestedDepartment`, and creates a pending admin user with `email_confirm: true` and hardcoded `app_metadata: { role: 'admin', department: null }`.
-- **`admin-accounts`** (Super Admin JWT required): Uses the server-side `SUPABASE_SERVICE_ROLE_KEY` to handle `list_accounts`, `create_admin`, `assign_department` (strictly for `role = 'admin'` accounts, syncing both `auth.users.app_metadata` and `public.profiles`), `delete_account`, and `send_recovery_email`.
+- **`admin-accounts`** (Super Admin JWT required): Uses the server-side `SUPABASE_SERVICE_ROLE_KEY` to handle `list_accounts`, `create_admin`, `assign_department` (strictly for `role = 'admin'` accounts, syncing both `auth.users.app_metadata` and `public.profiles`), `delete_account` (also cleans up any uploaded `profile-avatars/{userId}/` files), and `send_recovery_email`.
 
 ## 3. Seed Dummy Accounts & Sample Data
 

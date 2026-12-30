@@ -11,6 +11,9 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+const PROFILE_COLUMNS =
+  'id, email, display_name, public_alias, role, department, requested_department, avatar_url, created_at, updated_at';
+
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -90,7 +93,7 @@ Deno.serve(async (req: Request) => {
       case 'list_accounts': {
         const { data: profiles, error } = await adminClient
           .from('profiles')
-          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
+          .select(PROFILE_COLUMNS)
           .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -151,7 +154,7 @@ Deno.serve(async (req: Request) => {
 
         const { data: profile, error: fetchError } = await adminClient
           .from('profiles')
-          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
+          .select(PROFILE_COLUMNS)
           .eq('id', created.user.id)
           .single();
 
@@ -226,7 +229,7 @@ Deno.serve(async (req: Request) => {
             requested_department: department ? null : undefined,
           })
           .eq('id', userId)
-          .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
+          .select(PROFILE_COLUMNS)
           .single();
 
         if (profileUpdateError) throw profileUpdateError;
@@ -251,6 +254,23 @@ Deno.serve(async (req: Request) => {
             { error: 'delete_failed', message: deleteError.message },
             400,
           );
+        }
+
+        // Best-effort cleanup of any uploaded profile avatar objects for this user
+        try {
+          const { data: files } = await adminClient.storage
+            .from('profile-avatars')
+            .list(userId);
+          if (files && files.length > 0) {
+            const paths = files
+              .filter((f) => f.name)
+              .map((f) => `${userId}/${f.name}`);
+            if (paths.length > 0) {
+              await adminClient.storage.from('profile-avatars').remove(paths);
+            }
+          }
+        } catch {
+          // Non-fatal: account deletion already succeeded
         }
 
         return jsonResponse({ deletedUserId: userId });

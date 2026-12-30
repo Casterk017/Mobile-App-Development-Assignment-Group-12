@@ -48,6 +48,15 @@ final created = await reportService.submitReport(
 
 ### UserDashboard (`@KaiSheng1030`)
 ```dart
+// Profile avatar upload / remove (uploads to `profile-avatars/{userId}/`, <= 5 MB jpg/png/webp)
+final auth = AuthService();
+final updatedProfile = await auth.uploadProfileAvatar(
+  bytes: imageBytes,
+  fileName: 'avatar.jpg',
+  contentType: 'image/jpeg',
+);
+// updatedProfile.avatarUrl holds the public URL; call removeProfileAvatar() to clear.
+
 // Paginated report history (defaults to latest 10, newest first)
 final page = await ReportService().getMyReports(limit: 10, offset: 0);
 // page.items, page.totalCount, page.hasMore
@@ -102,7 +111,8 @@ if (outcome.isQueuedOffline) {
 final summary = await offlineSync.flushPendingReports(currentUserId);
 ```
 
-- **Privacy & Sign-Out Hygiene:** `AuthService.signOut()` and `signOutLocalSession()` automatically wipe `cached_profile`, `cached_reports` (cascading `cached_report_updates`), `cached_messages`, and `pending_reports` (including local photo files) for the signed-out user whenever SQLite is open, while preserving shared campus reference tables (`cached_pins`, `cached_campus_settings`, `cached_categories`).
+- **Privacy & Sign-Out Hygiene:** `AuthService.signOut()` and `signOutLocalSession()` automatically wipe `cached_profile` (including any `avatar_local_path` file on disk), `cached_reports` (cascading `cached_report_updates`), `cached_messages`, and `pending_reports` (including local photo files) for the signed-out user whenever SQLite is open, while preserving shared campus reference tables (`cached_pins`, `cached_campus_settings`, `cached_categories`).
+- **Offline Avatar Sync:** `cached_profile` (SQLite schema v2, upgraded automatically via `onUpgrade`) stores `avatar_url` and optional `avatar_local_path`. Call `offlineCache.updateCachedProfileAvatar(userId: currentUserId, avatarUrl: updatedProfile.avatarUrl, avatarLocalPath: localCopyPath)` right after uploading or removing an avatar to keep local SQLite in sync immediately.
 - **Scope Guard:** Admin-only queues, moderation flags, and `admin_super_admin` channels are never cached in SQLite.
 - **Retention Caps:** `cached_messages` keeps the latest 100 messages per channel; `cached_reports` retains all unresolved reports (`pending`, `in_progress`) plus the latest 20 resolved/rejected reports.
 

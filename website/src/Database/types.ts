@@ -40,6 +40,7 @@ export interface Profile {
   role: UserRole;
   department: AdminDepartment | null;
   requestedDepartment: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -127,6 +128,7 @@ export interface LeaderboardEntry {
   rank: number;
   publicAlias: string;
   department: AdminDepartment | null;
+  avatarUrl?: string | null;
   points: number;
   verifiedContributions: number;
 }

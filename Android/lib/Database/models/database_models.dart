@@ -83,6 +83,7 @@ class ProfileModel {
     required this.publicAlias,
     required this.role,
     this.department,
+    this.avatarUrl,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -93,6 +94,7 @@ class ProfileModel {
   final String publicAlias;
   final UserRole role;
   final AdminDepartment? department;
+  final String? avatarUrl;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -103,6 +105,7 @@ class ProfileModel {
     publicAlias: json['public_alias'] as String,
     role: UserRole.fromValue(json['role'] as String? ?? 'user'),
     department: AdminDepartment.fromNullable(json['department'] as String?),
+    avatarUrl: json['avatar_url'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
     updatedAt: DateTime.parse(json['updated_at'] as String),
   );
@@ -356,6 +359,7 @@ class LeaderboardRecord {
     required this.rank,
     required this.publicAlias,
     this.department,
+    this.avatarUrl,
     required this.points,
     required this.verifiedContributions,
   });
@@ -364,6 +368,7 @@ class LeaderboardRecord {
   final int rank;
   final String publicAlias;
   final AdminDepartment? department;
+  final String? avatarUrl;
   final int points;
   final int verifiedContributions;
 
@@ -373,6 +378,7 @@ class LeaderboardRecord {
         rank: (json['rank'] as num).toInt(),
         publicAlias: json['public_alias'] as String,
         department: AdminDepartment.fromNullable(json['department'] as String?),
+        avatarUrl: json['avatar_url'] as String?,
         points: (json['points'] as num).toInt(),
         verifiedContributions: (json['verified_contributions'] as num).toInt(),
       );

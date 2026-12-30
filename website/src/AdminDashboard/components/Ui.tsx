@@ -6,7 +6,18 @@ import { STATUS_LABEL, initials } from '../format'
 import Icon from './Icons'
 import type { IconName } from './Icons'
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+export function Avatar({
+  name,
+  src,
+  size = 40,
+}: {
+  name: string
+  src?: string | null
+  size?: number
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showImage = Boolean(src && src !== failedSrc)
+
   // Same name always gets the same colour.
   let hash = 0
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % 360
@@ -21,7 +32,16 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
       }}
       aria-hidden="true"
     >
-      {initials(name)}
+      {showImage ? (
+        <img
+          src={src!}
+          alt=""
+          className="avatar-img"
+          onError={() => setFailedSrc(src ?? null)}
+        />
+      ) : (
+        initials(name)
+      )}
     </span>
   )
 }

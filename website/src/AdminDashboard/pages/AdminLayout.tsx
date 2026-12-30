@@ -88,7 +88,7 @@ function Shell() {
             </button>
             <NotificationBell base={base} />
             <button type="button" className="profile-chip" onClick={() => setProfileOpen(true)}>
-              <Avatar name={profile.displayName} size={34} />
+              <Avatar name={profile.displayName} src={profile.avatarUrl} size={34} />
               <span className="profile-chip-text">
                 <strong>{profile.displayName}</strong>
                 <small>{ROLE_LABEL[profile.role]}</small>

@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: fetchError } = await adminClient
       .from('profiles')
-      .select('id, email, display_name, public_alias, role, department, requested_department, created_at, updated_at')
+      .select('id, email, display_name, public_alias, role, department, requested_department, avatar_url, created_at, updated_at')
       .eq('id', created.user.id)
       .single();
 

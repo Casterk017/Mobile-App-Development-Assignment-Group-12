@@ -28,10 +28,12 @@ import {
   chatService,
 } from '../Database';
 
-// 1. Login gate, session JWT refresh, self-profile & directory helpers
+// 1. Login gate, session JWT refresh, self-profile, avatar & directory helpers
 const profile = await authService.signInAdmin(email, password);
 const refreshed = await authService.refreshSessionAndProfile(); // picks up newly assigned department claims
 await authService.updateMyProfile({ displayName: 'Encik Hafiz', publicAlias: 'Facilities Admin' });
+const withAvatar = await authService.uploadMyAvatar(imageFile); // uploads to `profile-avatars/{userId}/` (<= 5 MB jpg/png/webp)
+const withoutAvatar = await authService.removeMyAvatar();
 await authService.changeMyPassword('NewSecurePass123!');
 const staff = await authService.listStaffProfiles();
 const students = await authService.listStudentProfiles();

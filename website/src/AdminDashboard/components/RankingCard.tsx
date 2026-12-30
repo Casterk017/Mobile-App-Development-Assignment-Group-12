@@ -65,7 +65,7 @@ export default function RankingCard({
           {(entries ?? []).map((e) => (
             <li key={e.profileId} className={e.profileId === meId ? 'rank-row me' : 'rank-row'}>
               <span className={`rank-num rank-${Math.min(e.rank, 4)}`}>{e.rank}</span>
-              <Avatar name={e.publicAlias} size={36} />
+              <Avatar name={e.publicAlias} src={e.avatarUrl} size={36} />
               <span className="rank-name">
                 <strong>
                   {e.publicAlias}

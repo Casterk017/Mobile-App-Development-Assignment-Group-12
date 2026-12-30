@@ -23,12 +23,14 @@ class CachedResult<T> {
 class CachedProfileSnapshot {
   const CachedProfileSnapshot({
     required this.profile,
+    this.avatarLocalPath,
     this.monthlyRank,
     this.allTimeRank,
     required this.syncedAt,
   });
 
   final ProfileModel profile;
+  final String? avatarLocalPath;
   final LeaderboardRecord? monthlyRank;
   final LeaderboardRecord? allTimeRank;
   final DateTime syncedAt;

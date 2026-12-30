@@ -11,6 +11,7 @@ function mapProfile(row: Record<string, unknown>): Profile {
     role: row.role as UserRole,
     department: (row.department as AdminDepartment | null) ?? null,
     requestedDepartment: row.requested_department ? String(row.requested_department) : null,
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

@@ -23,7 +23,7 @@ class OfflineDatabase {
   static final OfflineDatabase instance = OfflineDatabase._internal();
 
   static const String databaseFileName = 'campus_safety_cache.db';
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   final DatabaseFactory? _databaseFactory;
   final String? _databasePath;
@@ -64,8 +64,18 @@ class OfflineDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE cached_profile ADD COLUMN avatar_url TEXT');
+      await db.execute(
+        'ALTER TABLE cached_profile ADD COLUMN avatar_local_path TEXT',
+      );
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -76,6 +86,8 @@ class OfflineDatabase {
         display_name TEXT NOT NULL,
         public_alias TEXT NOT NULL,
         role TEXT NOT NULL CHECK (role = 'user'),
+        avatar_url TEXT,
+        avatar_local_path TEXT,
         monthly_rank INTEGER,
         monthly_points INTEGER,
         monthly_verified_contributions INTEGER,
@@ -233,12 +245,24 @@ class OfflineDatabase {
       where: 'reporter_id = ?',
       whereArgs: [userId],
     );
+    final profileAvatarRows = await db.query(
+      'cached_profile',
+      columns: ['avatar_local_path'],
+      where: 'user_id = ? AND avatar_local_path IS NOT NULL',
+      whereArgs: [userId],
+    );
 
     final photoPaths = <String>[];
     for (final row in photoRows) {
       final raw = row['local_photo_paths_json'] as String? ?? '[]';
       for (final item in QueuedPhotoAttachment.decodeList(raw)) {
         photoPaths.add(item.localPath);
+      }
+    }
+    for (final row in profileAvatarRows) {
+      final path = row['avatar_local_path'] as String?;
+      if (path != null && path.isNotEmpty) {
+        photoPaths.add(path);
       }
     }
 
@@ -276,11 +300,22 @@ class OfflineDatabase {
       'pending_reports',
       columns: ['local_photo_paths_json'],
     );
+    final profileAvatarRows = await db.query(
+      'cached_profile',
+      columns: ['avatar_local_path'],
+      where: 'avatar_local_path IS NOT NULL',
+    );
     final photoPaths = <String>[];
     for (final row in photoRows) {
       final raw = row['local_photo_paths_json'] as String? ?? '[]';
       for (final item in QueuedPhotoAttachment.decodeList(raw)) {
         photoPaths.add(item.localPath);
+      }
+    }
+    for (final row in profileAvatarRows) {
+      final path = row['avatar_local_path'] as String?;
+      if (path != null && path.isNotEmpty) {
+        photoPaths.add(path);
       }
     }
 

@@ -680,5 +680,127 @@ void main() {
       expect(await photoB.exists(), isTrue);
       expect((await db.query('cached_pins')).length, 1);
     });
+
+    test('caches profile avatarUrl offline, updates local avatar path, and cleans up on sign-out', () async {
+      const userId = 'student-avatar-1';
+      const firstUrl =
+          'https://example.supabase.co/storage/v1/object/public/profile-avatars/student-avatar-1/avatar_1.jpg';
+      const secondUrl =
+          'https://example.supabase.co/storage/v1/object/public/profile-avatars/student-avatar-1/avatar_2.png';
+
+      authService.nextProfile = ProfileModel(
+        id: userId,
+        email: 'avatar@student.uts.edu.my',
+        displayName: 'Avatar Student',
+        publicAlias: 'AvatarAlias',
+        role: UserRole.user,
+        avatarUrl: firstUrl,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final online = await cacheService.getProfileAndRanks(userId);
+      expect(online.isFromCache, isFalse);
+      expect(online.data.profile.avatarUrl, firstUrl);
+
+      // Save a local avatar file copy via updateCachedProfileAvatar
+      final avatarDir = Directory('${tempDir.path}/avatars/$userId');
+      await avatarDir.create(recursive: true);
+      final localFile1 = File('${avatarDir.path}/avatar_1.jpg')
+        ..writeAsBytesSync([1, 2, 3, 4]);
+      final localFile2 = File('${avatarDir.path}/avatar_2.png')
+        ..writeAsBytesSync([5, 6, 7, 8]);
+
+      await cacheService.updateCachedProfileAvatar(
+        userId: userId,
+        avatarUrl: firstUrl,
+        avatarLocalPath: localFile1.path,
+      );
+
+      // Offline fallback returns both avatarUrl and avatarLocalPath
+      authService.nextError = const SocketException('No internet');
+      final offline1 = await cacheService.getProfileAndRanks(userId);
+      expect(offline1.isFromCache, isTrue);
+      expect(offline1.data.profile.avatarUrl, firstUrl);
+      expect(offline1.data.avatarLocalPath, localFile1.path);
+
+      // Replacing avatar deletes the previous local file
+      await cacheService.updateCachedProfileAvatar(
+        userId: userId,
+        avatarUrl: secondUrl,
+        avatarLocalPath: localFile2.path,
+      );
+      expect(await localFile1.exists(), isFalse);
+      expect(await localFile2.exists(), isTrue);
+
+      final offline2 = await cacheService.getProfileAndRanks(userId);
+      expect(offline2.data.profile.avatarUrl, secondUrl);
+      expect(offline2.data.avatarLocalPath, localFile2.path);
+
+      // Sign-out wipe removes cached_profile row AND deletes localFile2 on disk
+      await cacheService.clearUserData(userId);
+      expect(await localFile2.exists(), isFalse);
+    });
+
+    test('upgrades existing v1 SQLite database to v2 with avatar columns intact', () async {
+      final upgradeDbPath = '${tempDir.path}/legacy_v1.db';
+      final legacyDb = await databaseFactoryFfi.openDatabase(
+        upgradeDbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE cached_profile (
+                user_id TEXT PRIMARY KEY,
+                email TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                public_alias TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role = 'user'),
+                monthly_rank INTEGER,
+                monthly_points INTEGER,
+                monthly_verified_contributions INTEGER,
+                all_time_rank INTEGER,
+                all_time_points INTEGER,
+                all_time_verified_contributions INTEGER,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                synced_at TEXT NOT NULL
+              )
+            ''');
+            await db.insert('cached_profile', {
+              'user_id': 'legacy-user',
+              'email': 'legacy@student.uts.edu.my',
+              'display_name': 'Legacy Student',
+              'public_alias': 'LegacyAlias',
+              'role': 'user',
+              'created_at': now.toUtc().toIso8601String(),
+              'updated_at': now.toUtc().toIso8601String(),
+              'synced_at': now.toUtc().toIso8601String(),
+            });
+          },
+        ),
+      );
+      await legacyDb.close();
+
+      final upgraded = OfflineDatabase.custom(
+        databaseFactory: databaseFactoryFfi,
+        databasePath: upgradeDbPath,
+      );
+      try {
+        final db = await upgraded.open();
+        final rows = await db.query(
+          'cached_profile',
+          where: 'user_id = ?',
+          whereArgs: ['legacy-user'],
+        );
+        expect(rows, hasLength(1));
+        expect(rows.first.containsKey('avatar_url'), isTrue);
+        expect(rows.first.containsKey('avatar_local_path'), isTrue);
+        expect(rows.first['avatar_url'], isNull);
+        expect(rows.first['avatar_local_path'], isNull);
+      } finally {
+        await upgraded.close();
+      }
+    });
   });
 }

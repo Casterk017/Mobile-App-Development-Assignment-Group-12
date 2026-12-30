@@ -29,12 +29,14 @@ function ChatThread({
   channel,
   title,
   subtitle,
+  avatarUrl,
   canDelete,
   onBack,
 }: {
   channel: ChatChannel
   title: string
   subtitle: string
+  avatarUrl?: string | null
   canDelete: boolean
   onBack: () => void
 }) {
@@ -123,7 +125,7 @@ function ChatThread({
         <button type="button" className="icon-btn thread-back" onClick={onBack} aria-label="Back to chats">
           <Icon name="back" />
         </button>
-        <Avatar name={title} size={42} />
+        <Avatar name={title} src={avatarUrl} size={42} />
         <div>
           <strong>{title}</strong>
           <small>{subtitle}</small>
@@ -259,7 +261,7 @@ function NewStaffChatDialog({
           {options.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => void open(p)} disabled={busy !== null}>
-                <Avatar name={p.name} size={38} />
+                <Avatar name={p.name} src={p.avatarUrl} size={38} />
                 <span>
                   <strong>{p.name}</strong>
                   <small>
@@ -379,7 +381,7 @@ function NewStudentChatDialog({
           {options.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => void open(p)} disabled={busy !== null}>
-                <Avatar name={p.name || p.alias} size={38} />
+                <Avatar name={p.name || p.alias} src={p.avatarUrl} size={38} />
                 <span>
                   <strong>{p.name || p.alias}</strong>
                   <small>
@@ -453,6 +455,12 @@ export default function ChatPage() {
     if (c.type === 'user_admin') return `${c.department ? formatDepartmentLabel(c.department, departments) : ''} support · started ${timeAgo(c.createdAt)}`
     return 'Private staff chat'
   }
+  const avatarOf = (c: ChatChannel): string | null => {
+    if (c.type === 'community') return null
+    if (c.type === 'user_admin') return c.studentId ? (people[c.studentId]?.avatarUrl ?? null) : null
+    const other = (peers.data?.[c.id] ?? []).find((id) => id !== profile.id)
+    return other ? (people[other]?.avatarUrl ?? null) : null
+  }
 
   // Search by name, or by ID (student ID / person ID / chat ID).
   const q = search.trim().toLowerCase()
@@ -502,7 +510,7 @@ export default function ChatPage() {
   const row = (c: ChatChannel, pinned = false) => (
     <li key={c.id}>
       <button type="button" className={c.id === selectedId ? 'conv active' : 'conv'} onClick={() => select(c.id)}>
-        <Avatar name={titleOf(c)} size={42} />
+        <Avatar name={titleOf(c)} src={avatarOf(c)} size={42} />
         <span className="conv-text">
           <strong>
             {pinned && <Icon name="pin" size={13} />} {titleOf(c)}
@@ -564,6 +572,7 @@ export default function ChatPage() {
           channel={selected}
           title={titleOf(selected)}
           subtitle={subtitleOf(selected)}
+          avatarUrl={avatarOf(selected)}
           canDelete={canDelete}
           onBack={() => select(null)}
         />

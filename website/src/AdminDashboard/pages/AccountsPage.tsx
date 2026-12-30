@@ -357,7 +357,7 @@ export default function AccountsPage() {
           <ul className="acc-list">
             {shown.map((a) => (
               <li key={a.id} className={isUnassignedAdmin(a) ? 'acc-row acc-row-pending' : 'acc-row'}>
-                <Avatar name={a.displayName} size={44} />
+                <Avatar name={a.displayName} src={a.avatarUrl} size={44} />
                 <div className="acc-main">
                   <strong>
                     {a.displayName}
@@ -403,7 +403,12 @@ export default function AccountsPage() {
 
       {details && (
         <Modal
-          title={details.displayName}
+          title={
+            <div className="profile-top" style={{ marginTop: 0 }}>
+              <Avatar name={details.displayName} src={details.avatarUrl} size={44} />
+              <span>{details.displayName}</span>
+            </div>
+          }
           subtitle={
             <div className="chip-row">
               <Chip tone="primary">{ROLE_LABEL[details.role]}</Chip>

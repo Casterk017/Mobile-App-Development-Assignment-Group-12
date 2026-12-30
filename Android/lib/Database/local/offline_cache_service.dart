@@ -149,14 +149,36 @@ class OfflineCacheService {
         // Rank lookup failure must not block returning a valid profile.
       }
 
+      final db = await _database.open();
+      String? preservedLocalAvatarPath;
+      String? staleLocalAvatarPath;
+      final existingRows = await db.query(
+        'cached_profile',
+        columns: ['avatar_url', 'avatar_local_path'],
+        where: 'user_id = ?',
+        whereArgs: [profile.id],
+        limit: 1,
+      );
+      if (existingRows.isNotEmpty) {
+        final prevUrl = existingRows.first['avatar_url'] as String?;
+        final prevLocal = existingRows.first['avatar_local_path'] as String?;
+        if (prevLocal != null && prevLocal.isNotEmpty) {
+          if (prevUrl == profile.avatarUrl && profile.avatarUrl != null) {
+            preservedLocalAvatarPath = prevLocal;
+          } else {
+            staleLocalAvatarPath = prevLocal;
+          }
+        }
+      }
+
       final snapshot = CachedProfileSnapshot(
         profile: profile,
+        avatarLocalPath: preservedLocalAvatarPath,
         monthlyRank: monthlyRank,
         allTimeRank: allTimeRank,
         syncedAt: syncedAt,
       );
 
-      final db = await _database.open();
       await db.insert(
         'cached_profile',
         {
@@ -165,6 +187,8 @@ class OfflineCacheService {
           'display_name': profile.displayName,
           'public_alias': profile.publicAlias,
           'role': profile.role.value,
+          'avatar_url': profile.avatarUrl,
+          'avatar_local_path': preservedLocalAvatarPath,
           'monthly_rank': monthlyRank?.rank,
           'monthly_points': monthlyRank?.points,
           'monthly_verified_contributions': monthlyRank?.verifiedContributions,
@@ -177,6 +201,10 @@ class OfflineCacheService {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+
+      if (staleLocalAvatarPath != null) {
+        await OfflineDatabase.deleteLocalPhotoFiles([staleLocalAvatarPath]);
+      }
 
       return CachedResult(
         data: snapshot,
@@ -199,6 +227,48 @@ class OfflineCacheService {
         isFromCache: true,
         syncedAt: snapshot.syncedAt,
       );
+    }
+  }
+
+  /// Immediately updates the cached profile avatar URL and optional local
+  /// file copy in SQLite (e.g., right after calling `AuthService.uploadProfileAvatar`
+  /// or `removeProfileAvatar`). Cleans up any replaced local avatar file.
+  Future<void> updateCachedProfileAvatar({
+    required String userId,
+    String? avatarUrl,
+    String? avatarLocalPath,
+  }) async {
+    final db = await _database.open();
+    final existing = await db.query(
+      'cached_profile',
+      columns: ['avatar_local_path'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      limit: 1,
+    );
+    if (existing.isEmpty) return;
+
+    final prevLocal = existing.first['avatar_local_path'] as String?;
+    final cleanUrl = avatarUrl?.trim();
+    final cleanLocal = avatarLocalPath?.trim();
+    final nowIso = _clock().toUtc().toIso8601String();
+
+    await db.update(
+      'cached_profile',
+      {
+        'avatar_url': (cleanUrl == null || cleanUrl.isEmpty) ? null : cleanUrl,
+        'avatar_local_path': (cleanLocal == null || cleanLocal.isEmpty)
+            ? null
+            : cleanLocal,
+        'updated_at': nowIso,
+        'synced_at': nowIso,
+      },
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+
+    if (prevLocal != null && prevLocal.isNotEmpty && prevLocal != cleanLocal) {
+      await OfflineDatabase.deleteLocalPhotoFiles([prevLocal]);
     }
   }
 
@@ -764,12 +834,15 @@ class OfflineCacheService {
   CachedProfileSnapshot _profileSnapshotFromRow(Map<String, Object?> row) {
     final userId = row['user_id'] as String;
     final publicAlias = row['public_alias'] as String;
+    final avatarUrl = row['avatar_url'] as String?;
+    final avatarLocalPath = row['avatar_local_path'] as String?;
     final profile = ProfileModel(
       id: userId,
       email: row['email'] as String,
       displayName: row['display_name'] as String,
       publicAlias: publicAlias,
       role: UserRole.fromValue(row['role'] as String),
+      avatarUrl: avatarUrl,
       createdAt: DateTime.parse(row['created_at'] as String),
       updatedAt: DateTime.parse(row['updated_at'] as String),
     );
@@ -779,12 +852,14 @@ class OfflineCacheService {
 
     return CachedProfileSnapshot(
       profile: profile,
+      avatarLocalPath: avatarLocalPath,
       monthlyRank: monthlyRankVal == null
           ? null
           : LeaderboardRecord(
               profileId: userId,
               rank: monthlyRankVal.toInt(),
               publicAlias: publicAlias,
+              avatarUrl: avatarUrl,
               points: (row['monthly_points'] as num?)?.toInt() ?? 0,
               verifiedContributions:
                   (row['monthly_verified_contributions'] as num?)?.toInt() ?? 0,
@@ -795,6 +870,7 @@ class OfflineCacheService {
               profileId: userId,
               rank: allTimeRankVal.toInt(),
               publicAlias: publicAlias,
+              avatarUrl: avatarUrl,
               points: (row['all_time_points'] as num?)?.toInt() ?? 0,
               verifiedContributions:
                   (row['all_time_verified_contributions'] as num?)?.toInt() ??
