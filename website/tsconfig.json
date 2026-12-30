@@ -14,5 +14,5 @@
     "esModuleInterop": true,
     "types": ["vite/client"]
   },
-  "include": ["src/Database/**/*.ts", "src/AdminDashboard/**/*", "src/App.tsx", "src/main.tsx"]
+  "include": ["src/Database/**/*.ts", "src/AdminDashboard/**/*", "src/Landing/**/*", "src/App.tsx", "src/main.tsx"]
 }

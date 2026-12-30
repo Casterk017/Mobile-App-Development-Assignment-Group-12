@@ -10,12 +10,14 @@ import MapPage from './pages/MapPage'
 import OverviewSwitch from './pages/OverviewSwitch'
 import ReportsPage from './pages/ReportsPage'
 import ResetPassword from './pages/ResetPassword'
+import LandingPage from '../Landing/LandingPage'
 
 export default function AdminApp() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
 
@@ -49,7 +51,7 @@ export default function AdminApp() {
             <Route path="map" element={<MapPage />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { authService } from '../../Database'
 import Icon from '../components/Icons'
 import { useAuth } from '../auth/auth'
@@ -134,6 +134,10 @@ export default function Login() {
           >
             {forgot ? 'Back to sign in' : 'Forgot password?'}
           </button>
+
+          <Link to="/" className="link-btn center">
+            ← Back to home / Download Android app
+          </Link>
         </form>
       </main>
     </div>
