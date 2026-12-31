@@ -168,8 +168,8 @@ void main() {
       );
       await tapKey(tester, 'nav-ranking');
       expect(find.text('Top contributors'), findsOneWidget);
-      expect(find.text('Your ranking'), findsOneWidget);
       expect(find.text('#8'), findsOneWidget);
+      expect(find.text('YOUR POSITION'), findsOneWidget);
       expect(find.text('35 pts'), findsOneWidget);
       await capturePreview(
         tester,
@@ -220,7 +220,7 @@ void main() {
                 )
                 .first,
           );
-          expect(find.text('#8'), findsOneWidget);
+          expect(find.textContaining('#8'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );

@@ -96,6 +96,7 @@ void main() {
             find.byKey(const ValueKey('login-password')),
           );
           await tester.pumpAndSettle();
+          await capturePreview(tester, 'auth_keyboard_${language}_${dark}');
           expect(
             tester
                 .getBottomRight(find.byKey(const ValueKey('login-password')))

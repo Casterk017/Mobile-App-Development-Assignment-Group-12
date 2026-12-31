@@ -22,11 +22,17 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   final _photos = <ReportPhoto>[];
   List<ReportPhoto> get photos => List.unmodifiable(_photos);
   ReporterLocation? reporterLocation;
+  List<ReportPhoto> _recoveredPhotos = const [];
+  List<ReportPhoto> get recoveredPhotos => List.unmodifiable(_recoveredPhotos);
+  bool recoveringPhotos = false;
   bool pickingPhotos = false, capturingLocation = false;
   String? evidenceError;
   int _locationGeneration = 0;
-  bool get busy => submitting || pickingPhotos || capturingLocation;
-  Future<void> pickPhotos() async {
+  bool get busy =>
+      submitting || pickingPhotos || capturingLocation || recoveringPhotos;
+  Future<void> pickPhotos({
+    ReportPhotoSource source = ReportPhotoSource.gallery,
+  }) async {
     if (!active || busy || mediaPicker == null || confirmed != null) return;
     pickingPhotos = true;
     evidenceError = null;
@@ -34,6 +40,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
     try {
       final selected = await mediaPicker!.pick(
         ReportPhoto.maxPhotos - _photos.length,
+        source: source,
       );
       if (!active) return;
       if (_photos.length + selected.length > ReportPhoto.maxPhotos) {
@@ -56,6 +63,52 @@ class ReportSubmissionViewModel extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Recovered photos are shown for review, never silently attached to a new report.
+  Future<void> checkRecoveredPhotos() async {
+    final picker = mediaPicker;
+    if (!active || busy || confirmed != null || picker is! ReportMediaRecovery)
+      return;
+    recoveringPhotos = true;
+    notifyListeners();
+    try {
+      final recovered = await (picker as ReportMediaRecovery).recover(
+        ReportPhoto.maxPhotos - _photos.length,
+      );
+      if (active) _recoveredPhotos = List.unmodifiable(recovered);
+    } catch (error) {
+      if (active)
+        evidenceError = error is ReportEvidenceProblem
+            ? error.messageKey
+            : 'photoRecoveryFailed';
+    } finally {
+      if (active) {
+        recoveringPhotos = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void acceptRecoveredPhotos() {
+    if (!active || busy || confirmed != null) return;
+    if (_photos.length + _recoveredPhotos.length > ReportPhoto.maxPhotos) {
+      evidenceError = 'photoLimit';
+    } else {
+      for (final photo in _recoveredPhotos) {
+        if (!_photos.any((old) => listEquals(old.bytes, photo.bytes)))
+          _photos.add(photo);
+      }
+      _recoveredPhotos = const [];
+      evidenceError = null;
+    }
+    notifyListeners();
+  }
+
+  void discardRecoveredPhotos() {
+    if (!active || busy || confirmed != null) return;
+    _recoveredPhotos = const [];
+    notifyListeners();
   }
 
   void removePhoto(ReportPhoto photo) {

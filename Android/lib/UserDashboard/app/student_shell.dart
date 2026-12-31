@@ -13,10 +13,11 @@ import '../features/my_reports/views/my_reports_page.dart';
 import 'locale_controller.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
+import 'student_bottom_navigation.dart';
 import '../features/profile/models/student_profile_ui_model.dart';
 import '../features/dashboard/views/safety_help.dart';
 import '../features/my_reports/views/report_details_page.dart';
-import '../features/my_reports/widgets/report_history_card.dart';
+import '../features/dashboard/widgets/home_recent_report_card.dart';
 
 /// Reusable authenticated landing surface. No authentication or service setup.
 /// ViewModels and locale controller are host-owned and are never disposed here.
@@ -37,6 +38,7 @@ class StudentShell extends StatefulWidget {
     this.onProfileChanged,
     this.map,
     this.mapBuilder,
+    this.onOpenMap,
     this.dataConnected = true,
     this.reportsConnected,
     this.rankingConnected,
@@ -62,6 +64,7 @@ class StudentShell extends StatefulWidget {
   final Future<void> Function(String name)? onNameChanged;
   final Widget? map;
   final WidgetBuilder? mapBuilder;
+  final ValueChanged<BuildContext>? onOpenMap;
   @override
   State<StudentShell> createState() => StudentShellState();
 }
@@ -140,64 +143,6 @@ class StudentShellState extends State<StudentShell> {
     );
   }
 
-  Widget _destination(
-    int index,
-    String key,
-    IconData icon,
-    String label,
-    bool largeText,
-  ) {
-    final theme = Theme.of(context);
-    final selected = _index == index;
-    final color = selected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurfaceVariant;
-    return Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: label,
-        child: InkWell(
-          key: ValueKey(key),
-          onTap: () => _navigate(index),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 17,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? theme.colorScheme.primaryContainer
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, size: 22, color: color),
-                ),
-                const SizedBox(height: 4),
-                if (!largeText || selected)
-                  Text(
-                    label,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: color,
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
@@ -207,7 +152,6 @@ class StudentShellState extends State<StudentShell> {
         child: Text(s.t('authFeaturePending'), textAlign: TextAlign.center),
       ),
     );
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     return PopScope<Object?>(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -247,6 +191,9 @@ class StudentShellState extends State<StudentShell> {
                   return DashboardPage(
                     username: _displayName,
                     onOpenSettings: _openSettings,
+                    onOpenMap: widget.onOpenMap == null
+                        ? null
+                        : () => widget.onOpenMap!(context),
                     helpContacts: widget.helpContacts,
                     recentReport:
                         reportState ??
@@ -282,18 +229,12 @@ class StudentShellState extends State<StudentShell> {
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  CampusPanel(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: ReportHistoryCard(
-                                      report: reports.first,
-                                      compact: true,
-                                      onTap: () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => ReportDetailsPage(
-                                            report: reports.first,
-                                          ),
+                                  HomeRecentReportCard(
+                                    report: reports.first,
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => ReportDetailsPage(
+                                          report: reports.first,
                                         ),
                                       ),
                                     ),
@@ -324,53 +265,15 @@ class StudentShellState extends State<StudentShell> {
             ],
           ),
         ),
-        bottomNavigationBar: Material(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _destination(
-                    0,
-                    'nav-home',
-                    Icons.home_outlined,
-                    s.t('home'),
-                    largeText,
-                  ),
-                  _destination(
-                    1,
-                    'nav-reports',
-                    Icons.description_outlined,
-                    s.t('compactReports'),
-                    largeText,
-                  ),
-                  _destination(
-                    2,
-                    'nav-chat',
-                    Icons.chat_bubble_outline,
-                    s.t('chat'),
-                    largeText,
-                  ),
-                  _destination(
-                    3,
-                    'nav-ranking',
-                    Icons.bar_chart_outlined,
-                    s.t('ranking'),
-                    largeText,
-                  ),
-                ],
-              ),
-            ),
-          ),
+        bottomNavigationBar: StudentBottomNavigation(
+          selectedIndex: _index,
+          onSelected: _navigate,
+          labels: [
+            s.t('home'),
+            s.t('compactReports'),
+            s.t('chat'),
+            s.t('ranking'),
+          ],
         ),
       ),
     );

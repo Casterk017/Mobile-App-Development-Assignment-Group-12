@@ -88,9 +88,10 @@ class _SignInPageState extends State<SignInPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     AuthHero(
-                      title: s.t('loginWelcome'),
+                      title: s.t('adminAuthTagline'),
                       caption: s.t('authSignInCaption'),
                       extraPadding: extraSpace,
+                      compact: MediaQuery.viewInsetsOf(context).bottom > 0,
                     ),
                     Transform.translate(
                       offset: const Offset(0, -16),
@@ -111,6 +112,21 @@ class _SignInPageState extends State<SignInPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      Text(
+                                        s.t('loginWelcome'),
+                                        style: theme.textTheme.headlineSmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        s.t('authSignInCaption'),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 18),
                                       AuthField(
                                         label: s.t(
                                           widget.emailOnly
@@ -263,6 +279,29 @@ class _SignInPageState extends State<SignInPage> {
                                           ],
                                         ),
                                       ),
+                                      if (widget.onCreateAccount != null) ...[
+                                        const SizedBox(height: 12),
+                                        Wrap(
+                                          alignment: WrapAlignment.center,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            Text(
+                                              s.t('authNewHere'),
+                                              style: theme.textTheme.bodySmall,
+                                            ),
+                                            TextButton(
+                                              key: const ValueKey(
+                                                'create-account',
+                                              ),
+                                              onPressed: _busy
+                                                  ? null
+                                                  : widget.onCreateAccount,
+                                              child: Text(s.t('signUp')),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -276,48 +315,6 @@ class _SignInPageState extends State<SignInPage> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
-                            if (widget.onCreateAccount != null) ...[
-                              const SizedBox(height: 20),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      child: Text(s.t('authNewHere')),
-                                    ),
-                                    TextButton(
-                                      key: const ValueKey('create-account'),
-                                      onPressed: _busy
-                                          ? null
-                                          : widget.onCreateAccount,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Flexible(child: Text(s.t('signUp'))),
-                                          const SizedBox(width: 8),
-                                          const Icon(
-                                            Icons.arrow_forward,
-                                            size: 18,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
                             if (widget.onPreview != null)
                               TextButton(
                                 key: const ValueKey('preview-dashboard'),

@@ -45,57 +45,52 @@ class AuthHero extends StatelessWidget {
     required this.title,
     required this.caption,
     this.extraPadding = 0,
+    this.compact = false,
   });
   final String title, caption;
   final double extraPadding;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return ColoredBox(
-      color: dark ? const Color(0xFF244437) : CampusColors.primary,
-      child: Stack(
+    if (compact) {
+      return const CampusHero(
+        radius: 0,
+        padding: EdgeInsets.all(16),
+        child: AuthBrand(color: Colors.white),
+      );
+    }
+    return CampusHero(
+      radius: 0,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24 + extraPadding * .25,
+        24,
+        34 + extraPadding * .25,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Positioned(
-            right: 0,
-            bottom: 28,
-            width: 145,
-            height: 112,
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: CustomPaint(
-                  painter: CampusArchitecture(color: Color(0x448FCEB7)),
-                ),
-              ),
+          const Center(
+            child: Icon(
+              Icons.verified_user_outlined,
+              key: ValueKey('auth-shield-tick'),
+              size: 42,
+              color: Colors.white,
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              24 + extraPadding * .4,
-              24,
-              36 + extraPadding * .6,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const AuthBrand(color: Colors.white),
-                const SizedBox(height: 26),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontSize: 26,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  caption,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: const Color(0xFFD4EFE5)),
-                ),
-              ],
-            ),
+          const SizedBox(height: 8),
+          Text(
+            'CampusSafe',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -157,7 +152,6 @@ InputDecoration authInput(
   String? helper,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  final dark = Theme.of(context).brightness == Brightness.dark;
   const radius = BorderRadius.all(Radius.circular(12));
   return InputDecoration(
     hintText: hint,
@@ -165,23 +159,23 @@ InputDecoration authInput(
     helperMaxLines: 3,
     counterText: '',
     filled: true,
-    fillColor: dark ? const Color(0xFF263A30) : const Color(0xFFE6F1EC),
+    fillColor: scheme.surface,
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     prefixIcon: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
     prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 48),
     suffixIcon: suffix,
-    border: const OutlineInputBorder(
+    border: OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: scheme.outlineVariant),
     ),
-    enabledBorder: const OutlineInputBorder(
+    enabledBorder: OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: scheme.outlineVariant),
     ),
-    disabledBorder: const OutlineInputBorder(
+    disabledBorder: OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: scheme.outlineVariant),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: radius,
@@ -201,33 +195,7 @@ InputDecoration authInput(
 class AuthCampusFooter extends StatelessWidget {
   const AuthCampusFooter({super.key});
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-      child: Row(
-        children: [
-          Expanded(
-            child: Divider(color: Theme.of(context).colorScheme.outlineVariant),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 45,
-            height: 38,
-            child: CustomPaint(
-              painter: CampusArchitecture(
-                color: Theme.of(context).colorScheme.onSurfaceVariant
-                    .withValues(alpha: .65),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Divider(color: Theme.of(context).colorScheme.outlineVariant),
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => const SizedBox(height: 8);
 }
 
 /// Decorative campus line art. The app logo remains the shield with a tick.

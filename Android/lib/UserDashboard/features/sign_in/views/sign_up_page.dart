@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
+import '../../../app/app_theme.dart';
 import '../../../app/student_auth.dart';
 import '../widgets/auth_components.dart';
 
@@ -135,7 +136,9 @@ class _SignUpPageState extends State<SignUpPage> {
       canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
-          title: const AuthBrand(),
+          title: const AuthBrand(color: Colors.white),
+          foregroundColor: Colors.white,
+          flexibleSpace: const CampusHero(radius: 0, child: SizedBox.expand()),
           backgroundColor: theme.colorScheme.primaryContainer,
           toolbarHeight: 64,
           titleSpacing: 8,
@@ -178,17 +181,6 @@ class _SignUpPageState extends State<SignUpPage> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-                            child: Text(
-                              s.t('authCreateTitle'),
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 24,
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
                           AuthCard(
                             child: AutofillGroup(
                               child: Form(
@@ -197,6 +189,14 @@ class _SignUpPageState extends State<SignUpPage> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    Text(
+                                      s.t('authCreateTitle'),
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 16),
                                     field(
                                       'signup-name',
                                       'displayName',

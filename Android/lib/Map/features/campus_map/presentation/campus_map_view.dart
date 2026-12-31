@@ -37,6 +37,7 @@ class _CampusMapViewState extends State<CampusMapView> {
   CampusPreviewCamera? _previewArea;
   CameraPosition? _previewPosition;
   bool _correctingPreview = false;
+  bool _previewMoving = false;
   bool _zoomingPreview = false;
   final _pointers = <int>{};
   Offset? _pointerStart, _lastTap;
@@ -173,10 +174,17 @@ class _CampusMapViewState extends State<CampusMapView> {
     final zoomChanged =
         _previewPosition == null ||
         (_previewPosition!.zoom - position.zoom).abs() > .001;
+    _previewMoving = true;
     _previewPosition = position;
     // Native target limits must change with zoom: a wider view needs a larger
     // inset from the campus edges. Panning alone does not rebuild the map.
     if (zoomChanged) setState(() {});
+    // Let the native bounds handle the gesture. Moving the camera here fights
+    // the finger and repeatedly snaps the preview back at the campus edge.
+  }
+
+  void _onPreviewIdle() {
+    _previewMoving = false;
     unawaited(_keepPreviewInside());
   }
 
@@ -187,6 +195,7 @@ class _CampusMapViewState extends State<CampusMapView> {
     if (!mounted ||
         !widget.preview ||
         _correctingPreview ||
+        _previewMoving ||
         _zoomingPreview ||
         controller == null ||
         area == null ||
@@ -201,15 +210,16 @@ class _CampusMapViewState extends State<CampusMapView> {
       return;
     _correctingPreview = true;
     try {
-      // Correct immediately rather than animating into geography outside campus.
+      // Only correct a settled camera (for rounding, zoom or viewport changes).
+      // Never interrupt an active native drag or pinch gesture.
       await controller.moveCamera(CameraUpdate.newCameraPosition(safe));
       if (mounted && _previewPosition == position) _previewPosition = safe;
     } catch (_) {
       // A closing native map can reject an in-flight camera update.
     } finally {
       _correctingPreview = false;
-      // A pinch/drag can deliver another position while a native correction is
-      // pending. Constrain that latest position too, rather than losing it.
+      // A new gesture can start during this request. Its idle event, rather
+      // than this completion, is responsible for checking its final position.
       if (mounted && _previewPosition != position && _previewPosition != safe) {
         unawaited(_keepPreviewInside());
       }
@@ -286,9 +296,10 @@ class _CampusMapViewState extends State<CampusMapView> {
           if (widget.preview) unawaited(_keepPreviewInside());
         },
         onCameraMove: widget.preview ? _onPreviewMove : null,
-        onCameraIdle: widget.preview
-            ? () => unawaited(_keepPreviewInside())
+        onCameraMoveStarted: widget.preview
+            ? () => _previewMoving = true
             : null,
+        onCameraIdle: widget.preview ? _onPreviewIdle : null,
         liteModeEnabled: false,
         myLocationEnabled: !widget.preview && widget.locationEnabled,
         myLocationButtonEnabled: !widget.preview && widget.locationEnabled,

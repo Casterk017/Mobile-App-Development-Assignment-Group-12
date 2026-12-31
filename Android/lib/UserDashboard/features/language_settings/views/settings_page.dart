@@ -124,6 +124,62 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
     }
   }
 
+  Future<void> _appearance() async {
+    final controller = widget.themeController;
+    if (controller == null) return;
+    final s = CampusStrings.of(context);
+    await showCampusSheet<void>(
+      context: context,
+      title: s.t('appearance'),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => Column(
+          children: [
+            for (final mode in ThemeMode.values)
+              ListTile(
+                key: ValueKey('theme-${mode.name}'),
+                leading: Icon(switch (mode) {
+                  ThemeMode.system => Icons.brightness_auto_outlined,
+                  ThemeMode.light => Icons.light_mode_outlined,
+                  ThemeMode.dark => Icons.dark_mode_outlined,
+                }),
+                title: Text(
+                  s.t(switch (mode) {
+                    ThemeMode.system => 'themeSystem',
+                    ThemeMode.light => 'themeLight',
+                    ThemeMode.dark => 'themeDark',
+                  }),
+                ),
+                trailing: controller.mode == mode
+                    ? Icon(
+                        Icons.check_circle,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+                selected: controller.mode == mode,
+                onTap: controller.saving
+                    ? null
+                    : () async {
+                        try {
+                          await controller.select(mode);
+                        } catch (_) {
+                          if (context.mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(s.t('preferenceError'))),
+                            );
+                        }
+                      },
+              ),
+          ],
+        ),
+      ),
+      footer: FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(s.t('reportDone')),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
@@ -137,6 +193,26 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
         .map((word) => String.fromCharCode(word.runes.first))
         .join()
         .toUpperCase();
+    Widget setting({
+      Key? key,
+      required IconData icon,
+      required String title,
+      Widget? value,
+      VoidCallback? onTap,
+    }) => ListTile(
+      key: key,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, size: 21),
+      title: Text(title),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (value != null) ...[value, const SizedBox(width: 6)],
+          const Icon(Icons.chevron_right, size: 18),
+        ],
+      ),
+      onTap: onTap,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(s.t('settings'))),
       body: Align(
@@ -144,31 +220,23 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Container(
+              CampusHero(
                 key: const ValueKey('settings-profile-panel'),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
                 child: Row(
                   children: [
                     CircleAvatar(
-                      radius: 23,
-                      backgroundColor: scheme.secondaryContainer,
+                      radius: 24,
+                      backgroundColor: CampusColors.mintSoft,
                       child: Text(
                         initials,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: scheme.primary,
+                          color: CampusColors.primary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,74 +245,49 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                             _displayName,
                             key: const ValueKey('settings-user-name'),
                             style: theme.textTheme.titleMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
+                              color: Colors.white,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 5),
                           Text(
-                            s.t('referenceStudentAccount'),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
+                            _profile.email.isEmpty
+                                ? s.t('referenceStudentAccount')
+                                : _profile.email,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: .9),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: _signingOut ? null : _editProfile,
-                      tooltip: s.t('editProfile'),
-                      icon: Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
-              _SettingsSection(title: s.t('accountSection')),
-              CampusPanel(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ListTile(
-                  key: const ValueKey('edit-profile'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const CampusIconTile(Icons.person_outline, size: 30),
-                  title: Text(s.t('editProfile')),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: _signingOut ? null : _editProfile,
-                ),
-              ),
-
-              _SettingsSection(title: s.t('compactPreferences')),
+              const SizedBox(height: 16),
               CampusPanel(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
                   children: [
+                    setting(
+                      key: const ValueKey('edit-profile'),
+                      icon: Icons.person_outline,
+                      title: s.t('editProfile'),
+                      onTap: _signingOut ? null : _editProfile,
+                    ),
+                    const Divider(height: 1),
                     ListenableBuilder(
                       listenable: widget.localeController,
-                      builder: (context, _) => ListTile(
+                      builder: (context, _) => setting(
                         key: const ValueKey('language-settings'),
-                        contentPadding: EdgeInsets.zero,
-                        leading: const CampusIconTile(
-                          Icons.language_outlined,
-                          size: 30,
-                        ),
-                        title: Text(s.t('compactLanguage')),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(switch (widget
-                                .localeController
-                                .locale
-                                .languageCode) {
-                              'ms' => 'Bahasa Melayu',
-                              'zh' => '\u7b80\u4f53\u4e2d\u6587',
-                              _ => 'English',
-                            }, style: theme.textTheme.bodySmall),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.chevron_right, size: 20),
-                          ],
+                        icon: Icons.language_outlined,
+                        title: s.t('compactLanguage'),
+                        value: Text(
+                          switch (widget.localeController.locale.languageCode) {
+                            'ms' => 'Bahasa Melayu',
+                            'zh' => '\u7b80\u4f53\u4e2d\u6587',
+                            _ => 'English',
+                          },
+                          style: theme.textTheme.bodySmall,
                         ),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -255,154 +298,46 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                         ),
                       ),
                     ),
-                    const Divider(height: 1),
-                    if (widget.themeController case final appearance?)
+                    if (widget.themeController case final appearance?) ...[
+                      const Divider(height: 1),
                       ListenableBuilder(
                         listenable: appearance,
-                        builder: (context, _) => LayoutBuilder(
-                          builder: (context, constraints) {
-                            final stacked =
-                                constraints.maxWidth < 600 ||
-                                MediaQuery.textScalerOf(context).scale(1) >
-                                    1.3 ||
-                                Localizations.localeOf(context).languageCode !=
-                                    'en';
-                            final selector = Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: scheme.outlineVariant,
-                                ),
-                                borderRadius: BorderRadius.circular(7),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final mode in ThemeMode.values)
-                                    Expanded(
-                                      child: Semantics(
-                                        selected: appearance.mode == mode,
-                                        child: TextButton(
-                                          key: ValueKey('theme-${mode.name}'),
-                                          style: TextButton.styleFrom(
-                                            minimumSize: const Size(48, 48),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                            ),
-                                            backgroundColor:
-                                                appearance.mode == mode
-                                                ? scheme.primaryContainer
-                                                : Colors.transparent,
-                                            foregroundColor:
-                                                appearance.mode == mode
-                                                ? scheme.onPrimaryContainer
-                                                : scheme.onSurface,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            textStyle:
-                                                theme.textTheme.labelSmall,
-                                          ),
-                                          onPressed: appearance.saving
-                                              ? null
-                                              : () async {
-                                                  try {
-                                                    await appearance.select(
-                                                      mode,
-                                                    );
-                                                  } catch (_) {
-                                                    if (context.mounted) {
-                                                      ScaffoldMessenger.of(
-                                                        context,
-                                                      ).showSnackBar(
-                                                        SnackBar(
-                                                          content: Text(
-                                                            s.t(
-                                                              'preferenceError',
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      );
-                                                    }
-                                                  }
-                                                },
-                                          child: Text(
-                                            s.t(switch (mode) {
-                                              ThemeMode.system =>
-                                                'compactSystem',
-                                              ThemeMode.light => 'themeLight',
-                                              ThemeMode.dark => 'themeDark',
-                                            }),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            );
-                            final label = Row(
-                              children: [
-                                const CampusIconTile(
-                                  Icons.light_mode_outlined,
-                                  size: 30,
-                                ),
-                                const SizedBox(width: 16),
-                                Text(s.t('appearance')),
-                              ],
-                            );
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: stacked
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        label,
-                                        const SizedBox(height: 12),
-                                        selector,
-                                      ],
-                                    )
-                                  : Row(
-                                      children: [
-                                        Expanded(child: label),
-                                        SizedBox(width: 180, child: selector),
-                                      ],
-                                    ),
-                            );
-                          },
+                        builder: (context, _) => setting(
+                          key: const ValueKey('appearance-settings'),
+                          icon: Icons.palette_outlined,
+                          title: s.t('appearance'),
+                          value: Text(
+                            s.t(switch (appearance.mode) {
+                              ThemeMode.system => 'themeSystem',
+                              ThemeMode.light => 'themeLight',
+                              ThemeMode.dark => 'themeDark',
+                            }),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          onTap: _appearance,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
-              _SettingsSection(title: s.t('supportSection')),
+              const SizedBox(height: 16),
               CampusPanel(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const CampusIconTile(
-                        Icons.support_agent_outlined,
-                        size: 30,
-                      ),
-                      title: Text(s.t('designSafetyContacts')),
-                      trailing: const Icon(Icons.chevron_right, size: 20),
+                    setting(
+                      icon: Icons.support_agent_outlined,
+                      title: s.t('designSafetyContacts'),
                       onTap: () => showSafetyHelp(
                         context,
                         contacts: widget.helpContacts,
                       ),
                     ),
                     const Divider(height: 1),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const CampusIconTile(
-                        Icons.verified_user_outlined,
-                        size: 30,
-                      ),
-                      title: Text(s.t('privacy')),
-                      trailing: const Icon(Icons.chevron_right, size: 20),
+                    setting(
+                      icon: Icons.verified_user_outlined,
+                      title: s.t('privacy'),
                       onTap: () => showCampusSheet<void>(
                         context: context,
                         title: s.t('privacy'),
@@ -416,25 +351,32 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-              CampusPanel(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ListTile(
-                  key: const ValueKey('settings-sign-out'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.logout_outlined,
-                    size: 22,
-                    color: scheme.error,
+              const SizedBox(height: 20),
+              Container(
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: .35),
                   ),
-                  title: Text(
-                    _signingOut ? s.t('signingOut') : s.t('signOut'),
-                    style: TextStyle(
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    key: const ValueKey('settings-sign-out'),
+                    leading: Icon(
+                      Icons.logout_outlined,
                       color: scheme.error,
-                      fontWeight: FontWeight.w600,
+                      size: 22,
                     ),
+                    title: Text(
+                      _signingOut ? s.t('signingOut') : s.t('signOut'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    ),
+                    onTap: _signingOut ? null : _signOut,
                   ),
-                  onTap: _signingOut ? null : _signOut,
                 ),
               ),
             ],
@@ -443,21 +385,4 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
       ),
     );
   }
-}
-
-class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({required this.title});
-  final String title;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 20, bottom: 10),
-    child: Text(
-      title.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
 }

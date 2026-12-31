@@ -518,12 +518,29 @@ void main() {
       await tapVisible(tester, find.byKey(const ValueKey('nav-ranking')));
       expect(find.byType(LeaderboardPage), findsOneWidget);
       expect(find.textContaining('#42'), findsOneWidget);
-      expect(find.text('Public Alias'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('leaderboard-podium')),
+          matching: find.text('Public Alias'),
+        ),
+        findsOneWidget,
+      );
       await tapVisible(
         tester,
         find.text(CampusStrings.translations['allTime']!.first),
       );
       expect(find.textContaining('#24'), findsOneWidget);
+      // The taller podium can scroll the brand/refresh row out of the viewport.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('refresh-ranking')),
+        -100,
+        scrollable: find
+            .descendant(
+              of: find.byType(LeaderboardPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tapVisible(tester, find.byKey(const ValueKey('refresh-ranking')));
       expect(ranking.calls, 2);
       gateway.events.add(null);

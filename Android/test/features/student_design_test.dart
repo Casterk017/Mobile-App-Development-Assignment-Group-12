@@ -82,7 +82,9 @@ class DesignFixture {
           chatViewModel: chat,
           adminChatViewModel: support,
           leaderboardViewModel: ranking,
+          onOpenMap: (_) => mapOpens++,
           mapBuilder: (_) => CampusMapLauncher(
+            showExpandControl: false,
             onOpen: () => mapOpens++,
             preview: const ColoredBox(color: Color(0xFFE1EDE4)),
           ),
@@ -161,21 +163,18 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Report using the map'), findsOneWidget);
+      expect(find.text('Report an incident'), findsNothing);
+      expect(find.text('Tap a red pin to report'), findsOneWidget);
       expect(find.byKey(const ValueKey('map-report-guide')), findsOneWidget);
-      final emergency = tester.widget<TextButton>(
-        find.byKey(const ValueKey('get-help')),
-      );
-      final colors = Theme.of(
-        tester.element(find.byKey(const ValueKey('get-help'))),
-      ).colorScheme;
       expect(
-        emergency.style!.backgroundColor!.resolve({}),
-        colors.errorContainer,
+        tester.getSize(find.byKey(const ValueKey('map-report-guide'))).height,
+        lessThan(60),
       );
-      expect(emergency.style!.foregroundColor!.resolve({}), colors.error);
-      expect(emergency.style!.iconColor!.resolve({}), colors.error);
-      expect(emergency.style!.side!.resolve({})!.color, colors.error);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('get-help'))).height,
+        lessThan(85),
+      );
+      expect(find.text('View emergency contacts'), findsOneWidget);
       await capturePreview(tester, 'approved_home');
       await press(tester, 'open-campus-map');
       expect(fixture.mapOpens, 1);
@@ -188,7 +187,10 @@ void main() {
       await capturePreview(tester, 'approved_report_filters');
       await press(tester, 'done-report-filters');
       await press(tester, 'nav-chat');
+      await capturePreview(tester, 'approved_chat_home');
+      await press(tester, 'student-group-tab');
       await capturePreview(tester, 'approved_community');
+      await press(tester, 'back-to-chat-list');
       await press(tester, 'nav-ranking');
       await capturePreview(tester, 'approved_ranking');
       await press(tester, 'nav-home');
@@ -199,11 +201,16 @@ void main() {
       );
       await press(tester, 'student-settings');
       await capturePreview(tester, 'approved_settings');
+      await press(tester, 'appearance-settings');
       await press(tester, 'theme-dark');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await capturePreview(tester, 'approved_home_dark');
       await press(tester, 'nav-chat');
+      await capturePreview(tester, 'approved_chat_home_dark');
+      await press(tester, 'student-group-tab');
       await capturePreview(tester, 'approved_chat_dark');
       expect(
         Theme.of(tester.element(find.byKey(const ValueKey('chat-input'))))

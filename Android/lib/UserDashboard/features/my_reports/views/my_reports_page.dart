@@ -79,7 +79,7 @@ class _MyReportsPageState extends State<MyReportsPage>
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: ClampingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   Row(
                     children: [
@@ -181,7 +181,9 @@ class _MyReportsPageState extends State<MyReportsPage>
                         ),
                       ),
                     ),
-                  ] else
+                  ],
+                  if (_tab == 0 &&
+                      MediaQuery.textScalerOf(context).scale(1) > 1.3)
                     Align(alignment: Alignment.centerLeft, child: filterButton),
                   if (vm.activeFilterCount > 0)
                     Padding(
@@ -228,7 +230,13 @@ class _MyReportsPageState extends State<MyReportsPage>
                   else ...[
                     if (_tab == 0) ...[
                       _ReportOverview(vm: vm),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
+                      if (MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: filterButton,
+                        ),
+                      const SizedBox(height: 16),
                     ],
                     if (vm.visibleReports.isEmpty)
                       StudentStatePanel(
@@ -310,6 +318,17 @@ class _ReportFilters extends StatelessWidget {
                 key: ValueKey('filter-status-${status.name}'),
                 label: Text(s.t(status.labelKey)),
                 selected: vm.status == status,
+                backgroundColor: status.backgroundColor(context),
+                selectedColor: status.backgroundColor(context),
+                labelStyle: TextStyle(
+                  color: status.displayColor(context),
+                  fontWeight: FontWeight.w600,
+                ),
+                side: BorderSide(
+                  color: status
+                      .displayColor(context)
+                      .withValues(alpha: vm.status == status ? .8 : .25),
+                ),
                 onSelected: (_) => vm.setStatus(status),
               ),
           ],
@@ -395,140 +414,142 @@ class _ReportOverview extends StatelessWidget {
     final theme = Theme.of(context);
     final total = vm.submittedReports.length;
     final rate = vm.resolutionPercentage;
-    return CampusPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CampusHero(
+          key: const ValueKey('report-submission-summary'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
             children: [
+              const Icon(Icons.description_outlined, size: 22),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$total', style: theme.textTheme.headlineMedium),
-                    Text(
-                      s.t('referenceSubmitted'),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.only(left: 16),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: theme.colorScheme.outlineVariant),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        rate == null ? '\u2014' : '${rate.toStringAsFixed(0)}%',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(s.t('resolution'), style: theme.textTheme.bodySmall),
-                    ],
+                child: Text(
+                  '$total ${s.t('referenceSubmitted')}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Semantics(
-            label: s.t('statusBreakdown'),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: SizedBox(
-                height: 12,
-                child: total == 0
-                    ? ColoredBox(color: theme.colorScheme.outlineVariant)
-                    : Row(
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final columns = scale > 1.3
+                ? 1
+                : constraints.maxWidth >= 600
+                ? 4
+                : constraints.maxWidth >= 260
+                ? 2
+                : 1;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final status in ReportStatus.values)
+                  SizedBox(
+                    width:
+                        (constraints.maxWidth - (columns - 1) * 10) / columns,
+                    child: CampusPanel(
+                      key: ValueKey('status-summary-${status.name}'),
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final status in ReportStatus.values)
-                            if (vm.count(status) > 0)
-                              Expanded(
-                                flex: vm.count(status),
-                                child: ColoredBox(
-                                  color: _chartColor(status, context),
-                                  child: const SizedBox.expand(),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: status.backgroundColor(context),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              switch (status) {
+                                ReportStatus.pending => Icons.schedule_outlined,
+                                ReportStatus.inProgress =>
+                                  Icons.autorenew_outlined,
+                                ReportStatus.resolved =>
+                                  Icons.check_circle_outline,
+                                ReportStatus.rejected => Icons.error_outline,
+                              },
+                              size: 19,
+                              color: status.displayColor(context),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t(status.labelKey),
+                                  style: theme.textTheme.bodySmall,
                                 ),
-                              ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${vm.count(status)}',
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(fontSize: 23),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final tileWidth = 120 * MediaQuery.textScalerOf(context).scale(1);
-              final columns = constraints.maxWidth >= tileWidth * 4 + 24
-                  ? 4
-                  : constraints.maxWidth >= tileWidth * 2 + 8
-                  ? 2
-                  : 1;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 12,
-                children: [
-                  for (final status in ReportStatus.values)
-                    SizedBox(
-                      width:
-                          (constraints.maxWidth - (columns - 1) * 8) / columns,
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: status.backgroundColor(context),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: status
-                                .displayColor(context)
-                                .withValues(alpha: .45),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.t(status.labelKey),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: status.displayColor(context),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${vm.count(status)}',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: status.displayColor(context),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          Tooltip(
-            message: s.t('resolutionFormula'),
-            child: Text(
-              rate == null ? s.t('noSubmitted') : s.t('referenceFormula'),
-              style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          label: s.t('statusBreakdown'),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 10,
+              child: total == 0
+                  ? ColoredBox(color: theme.colorScheme.outlineVariant)
+                  : Row(
+                      children: [
+                        for (final status in ReportStatus.values)
+                          if (vm.count(status) > 0)
+                            Expanded(
+                              flex: vm.count(status),
+                              child: ColoredBox(
+                                color: _chartColor(status, context),
+                                child: const SizedBox.expand(),
+                              ),
+                            ),
+                      ],
+                    ),
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        Tooltip(
+          message: s.t('resolutionFormula'),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.t('resolution'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              Text(
+                rate == null ? '?' : '${rate.toStringAsFixed(0)}%',
+                style: theme.textTheme.titleSmall,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

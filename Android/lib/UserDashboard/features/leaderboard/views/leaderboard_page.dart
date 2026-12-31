@@ -16,6 +16,8 @@ class LeaderboardPage extends StatefulWidget {
 
 class _LeaderboardPageState extends State<LeaderboardPage> {
   final _scroll = ScrollController();
+  bool _showAll = false;
+  static const _previewCount = 5;
   @override
   void dispose() {
     _scroll.dispose();
@@ -25,11 +27,52 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final scheme = Theme.of(context).colorScheme;
+        final current = vm.currentStudent;
+        final entries = vm.entries;
+        final visibleEntries = _showAll ? entries : entries.take(_previewCount);
+        Widget tabs() => CampusTabs<RankingPeriod>(
+          compact: true,
+          values: const [RankingPeriod.monthly, RankingPeriod.allTime],
+          labels: [s.t('rankingThisMonth'), s.t('allTime')],
+          selected: vm.period,
+          onSelected: (period) {
+            if (period == vm.period) return;
+            setState(() => _showAll = false);
+            vm.setPeriod(period);
+          },
+        );
+        Widget mine() => current != null
+            ? LeaderboardEntryTile(
+                key: const ValueKey('current-student-ranking'),
+                entry: current,
+                highlight: true,
+                hero: true,
+              )
+            : CampusPanel(
+                color: colors.primaryContainer,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline, color: colors.primary, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        s.t('you'),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(s.t('notRanked'), textAlign: TextAlign.end),
+                    ),
+                  ],
+                ),
+              );
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -41,38 +84,68 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: ClampingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
                   Row(
                     children: [
-                      Expanded(
-                        child: StudentHeading(title: s.t('compactRanking')),
-                      ),
+                      const Expanded(child: _RankingBrand()),
                       if (vm.hasLoader)
-                        IconButton(
+                        IconButton.filledTonal(
                           key: const ValueKey('refresh-ranking'),
                           tooltip: s.t('refresh'),
                           onPressed: vm.loading ? null : vm.refresh,
-                          icon: const Icon(Icons.refresh, size: 20),
+                          icon: const Icon(Icons.refresh, size: 21),
                         ),
                     ],
                   ),
-                  CampusTabs<RankingPeriod>(
-                    values: const [
-                      RankingPeriod.monthly,
-                      RankingPeriod.allTime,
-                    ],
-                    labels: [s.t('monthly'), s.t('allTime')],
-                    selected: vm.period,
-                    onSelected: vm.setPeriod,
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final title = Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.emoji_events_outlined,
+                            color: colors.primary,
+                            size: 23,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            s.t('compactRanking'),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ],
+                      );
+                      final wide =
+                          constraints.maxWidth >= 350 &&
+                          MediaQuery.textScalerOf(context).scale(1) <= 1.15 &&
+                          Localizations.localeOf(context).languageCode == 'en';
+                      return wide
+                          ? Row(
+                              children: [
+                                Expanded(child: title),
+                                const SizedBox(width: 8),
+                                SizedBox(width: 184, child: tabs()),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                title,
+                                const SizedBox(height: 12),
+                                tabs(),
+                              ],
+                            );
+                    },
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   if (vm.period == RankingPeriod.monthly && vm.month != null)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
                         MaterialLocalizations.of(context)
                             .formatMonthYear(vm.month!),
+                        style: theme.textTheme.bodySmall,
                       ),
                     ),
                   if (vm.offline || (vm.hasError && vm.hasData))
@@ -105,120 +178,91 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                     )
                   else ...[
                     if (vm.entries.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        child: StudentStatePanel(
-                          icon: Icons.emoji_events_outlined,
-                          title: s.t('noRanking'),
-                          message: s.t('noRankingBody'),
+                      CampusHero(
+                        radius: 20,
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            const Icon(
+                              Icons.emoji_events_outlined,
+                              size: 42,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              s.t('noRanking'),
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              s.t('noRankingBody'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 26),
+                          ],
                         ),
                       )
                     else
                       LeaderboardPodium(entries: vm.entries),
-                    const SizedBox(height: 12),
-                    if (vm.currentStudent case final current?)
-                      LeaderboardEntryTile(
-                        key: const ValueKey('current-student-ranking'),
-                        entry: current,
-                        highlight: true,
-                        hero: true,
-                      )
-                    else
-                      CampusPanel(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: scheme.primaryContainer,
-                              child: Icon(
-                                Icons.person_outline,
-                                color: scheme.primary,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                s.t('you'),
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                            ),
-                            Text(s.t('notRanked')),
-                          ],
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Transform.translate(
+                        offset: const Offset(0, -18),
+                        child: mine(),
+                      ),
+                    ),
+                    if (entries.isNotEmpty) ...[
+                      Text(
+                        s.t('rankingContributors'),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        s.t('rankingVerified'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
-                    const SizedBox(height: 12),
-                    if (vm.entries.any((entry) => entry.rank > 3))
-                      Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          border: Border.all(color: scheme.outlineVariant),
-                          borderRadius: BorderRadius.circular(14),
+                      const SizedBox(height: 10),
+                      for (final entry in visibleEntries)
+                        Padding(
+                          key: ValueKey('ranking-list-${entry.studentId}'),
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: LeaderboardEntryTile(
+                            entry: entry,
+                            highlight: entry.studentId == vm.currentStudentId,
+                          ),
                         ),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 42,
-                                    child: Text(
-                                      s.t('designRankColumn'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      s.t('designContributorColumn'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
-                                  Text(
-                                    s.t('designPointsColumn'),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ],
+                      if (entries.length > _previewCount)
+                        Center(
+                          child: TextButton.icon(
+                            key: const ValueKey('ranking-list-toggle'),
+                            onPressed: () =>
+                                setState(() => _showAll = !_showAll),
+                            icon: Icon(
+                              _showAll ? Icons.expand_less : Icons.expand_more,
+                            ),
+                            label: Text(
+                              s.t(
+                                _showAll ? 'rankingShowLess' : 'rankingShowAll',
                               ),
                             ),
-                            for (final entry in vm.entries.where(
-                              (entry) => entry.rank > 3,
-                            ))
-                              LeaderboardEntryTile(
-                                entry: entry,
-                                highlight:
-                                    entry.studentId == vm.currentStudentId,
-                              ),
-                          ],
+                          ),
                         ),
-                      ),
-                    const SizedBox(height: 16),
-                    CampusPanel(
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
+                    ],
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
                         key: const ValueKey('points-guide'),
-                        leading: const Icon(Icons.info_outline, size: 20),
-                        title: Text(s.t('pointsGuide')),
-                        trailing: const Icon(Icons.chevron_right, size: 18),
-                        onTap: () => showCampusSheet<void>(
+                        icon: const Icon(Icons.info_outline, size: 18),
+                        label: Text(s.t('pointsGuide')),
+                        onPressed: () => showCampusSheet<void>(
                           context: context,
                           title: s.t('pointsGuide'),
                           child: Text(s.t('pointsGuideBody')),
@@ -238,6 +282,28 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
       },
     );
   }
+}
+
+class _RankingBrand extends StatelessWidget {
+  const _RankingBrand();
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(
+        Icons.verified_user_outlined,
+        color: Theme.of(context).colorScheme.primary,
+        size: 23,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          'CampusSafe',
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+      ),
+    ],
+  );
 }
 
 class _RefreshRanking extends StatelessWidget {

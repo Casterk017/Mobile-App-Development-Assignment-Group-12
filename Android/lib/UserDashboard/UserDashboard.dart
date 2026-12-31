@@ -17,6 +17,7 @@ import 'features/report_submission/models/report_draft.dart';
 import 'features/report_submission/data/report_device_evidence.dart';
 import 'features/report_submission/view_models/report_submission_view_model.dart';
 import 'features/report_submission/views/report_submission_page.dart';
+import 'features/report_submission/widgets/report_location_photo.dart';
 import 'features/report_submission/views/report_submission_sheet.dart';
 import '../Map/features/campus_map/presentation/pin_details_sheet.dart';
 import 'features/my_reports/views/my_reports_page.dart';
@@ -384,6 +385,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         builder: (scrollController) => ReportSubmissionPage(
           scrollController: scrollController,
           asSheet: true,
+          locationPhoto: location == null
+              ? null
+              : reportLocationPhotoFor(
+                  location.pinId,
+                  locationLabel: location.blockName,
+                  imageUrls: location.details?.imageUrls ?? const [],
+                ),
           onViewLocationDetails: location?.details == null
               ? null
               : () {
@@ -626,11 +634,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               chatSession: _accountUi?.chatSession,
               rankingConnected:
                   _accountUi == null || widget.leaderboardGateway != null,
+              onOpenMap: _accountUi == null ? null : widget.campusMapOpener,
               mapBuilder: _accountUi == null || widget.campusMapOpener == null
                   ? null
                   : (context) {
                       final account = _accountUi;
                       return CampusMapLauncher(
+                        showExpandControl: false,
                         onOpen: () {
                           if (mounted &&
                               account != null &&

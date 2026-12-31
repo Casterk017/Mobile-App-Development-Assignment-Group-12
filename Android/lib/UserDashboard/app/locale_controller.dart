@@ -90,6 +90,77 @@ class CampusStrings {
   }
 
   static const Map<String, List<String>> translations = {
+    "homeWelcomeBack": ["Welcome back,", "Selamat kembali,", "?????"],
+    "homeMapInstruction": [
+      "Tap a red pin to report",
+      "Ketik pin merah untuk melapor",
+      "??????????",
+    ],
+    "homeEmergencyContacts": [
+      "View emergency contacts",
+      "Lihat nombor kecemasan",
+      "????????",
+    ],
+    "photoChooseGallery": [
+      "Choose from gallery",
+      "Pilih daripada galeri",
+      "?????",
+    ],
+    "photoTakeCamera": ["Take photo", "Ambil foto", "??"],
+    "photoCameraDenied": [
+      "Camera access was denied. Allow it in app settings, or choose a photo from your gallery.",
+      "Akses kamera ditolak. Benarkan dalam tetapan aplikasi atau pilih foto daripada galeri.",
+      "?????????????????????????????",
+    ],
+    "photoGalleryDenied": [
+      "Photo access was denied. Allow it in app settings, or try taking a photo.",
+      "Akses foto ditolak. Benarkan dalam tetapan aplikasi atau cuba ambil foto.",
+      "??????????????????????????",
+    ],
+    "photoCameraUnavailable": [
+      "No camera app is available. Choose a photo from your gallery instead.",
+      "Tiada aplikasi kamera tersedia. Pilih foto daripada galeri.",
+      "???????????????????",
+    ],
+    "photoPickerBusy": [
+      "The camera or photo picker is already open. Finish or cancel it first.",
+      "Kamera atau pemilih foto masih terbuka. Selesaikan atau batalkan dahulu.",
+      "????????????????????",
+    ],
+    "photoRecoveryFailed": [
+      "Interrupted photos could not be recovered. Please select or take them again.",
+      "Foto yang terganggu tidak dapat dipulihkan. Sila pilih atau ambil semula.",
+      "???????????????????",
+    ],
+    "photoRecoveredPrompt": [
+      "Photos from an interrupted selection were recovered. Review them before attaching to this report.",
+      "Foto daripada pilihan yang terganggu telah dipulihkan. Semak sebelum melampirkan pada laporan ini.",
+      "??????????????????????????",
+    ],
+    "photoAttachRecovered": [
+      "Attach these photos",
+      "Lampirkan foto ini",
+      "??????",
+    ],
+    'reportNewHeading': ['New report', 'Laporan baharu', '\u65b0\u62a5\u544a'],
+    'reportShortTitle': ['Title', 'Tajuk', '\u6807\u9898'],
+    'reportEvidenceHeading': ['Evidence', 'Bukti', '\u8bc1\u636e'],
+    'reportInformation': [
+      'Report information',
+      'Maklumat laporan',
+      '\u62a5\u544a\u4fe1\u606f',
+    ],
+    'reportGpsOption': [
+      'Use current location (optional)',
+      'Guna lokasi semasa (pilihan)',
+      '\u4f7f\u7528\u5f53\u524d\u4f4d\u7f6e\uff08\u53ef\u9009\uff09',
+    ],
+    'rankingShowAll': [
+      'Show all rankings',
+      'Lihat semua kedudukan',
+      '\u663e\u793a\u5168\u90e8\u6392\u540d',
+    ],
+    'rankingShowLess': ['Show less', 'Lihat sedikit', '\u6536\u8d77'],
     "authSignInCaption": [
       "Sign in to your account.",
       "Log masuk ke akaun anda.",
@@ -194,12 +265,12 @@ class CampusStrings {
       "\u67e5\u770b\u6211\u7684\u62a5\u544a",
     ],
     "mapReportHeading": [
-      "Report using the map",
+      "Report an incident",
       "Laporkan melalui peta",
       "\u901a\u8fc7\u5730\u56fe\u62a5\u544a\u4e8b\u4ef6",
     ],
     "mapReportInstruction": [
-      "Tap the red pin for the area where you want to report an incident.",
+      "Select a red pin on the campus map.",
       "Ketik pin merah bagi kawasan yang ingin anda laporkan.",
       "\u70b9\u51fb\u60a8\u8981\u62a5\u544a\u4e8b\u4ef6\u533a\u57df\u7684\u7ea2\u8272\u56fe\u9489\u3002",
     ],
@@ -621,6 +692,28 @@ class CampusStrings {
       "Jika dalam bahaya segera, hubungi perkhidmatan kecemasan. Elakkan butiran peribadi yang tidak diperlukan.",
       "\u5982\u6709\u7d27\u6025\u5371\u9669\uff0c\u8bf7\u8054\u7cfb\u7d27\u6025\u670d\u52a1\u3002\u8bf7\u52ff\u63d0\u4f9b\u4e0d\u5fc5\u8981\u7684\u4e2a\u4eba\u4fe1\u606f\u3002",
     ],
+    "rankingOneVerified": [
+      "1 verified contribution",
+      "1 sumbangan disahkan",
+      "1 \u9879\u5df2\u6838\u5b9e\u8d21\u732e",
+    ],
+    "rankingPosition": [
+      "YOUR POSITION",
+      "KEDUDUKAN ANDA",
+      "\u60a8\u7684\u6392\u540d",
+    ],
+    "rankingVerified": [
+      "verified contributions",
+      "sumbangan disahkan",
+      "\u9879\u5df2\u6838\u5b9e\u8d21\u732e",
+    ],
+    "rankingContributors": ["Contributors", "Penyumbang", "\u8d21\u732e\u8005"],
+    "rankingThisMonth": ["This month", "Bulan ini", "\u672c\u6708"],
+    "adminAuthTagline": [
+      "Campus safety, together.",
+      "Keselamatan kampus, bersama.",
+      "\u643a\u624b\u5b88\u62a4\u6821\u56ed\u5b89\u5168\u3002",
+    ],
     "reportSubmissionUnconfirmed": [
       "We could not confirm submission. Your report may already be saved. Check My Reports before submitting again.",
       "Penghantaran tidak dapat disahkan. Laporan mungkin sudah disimpan. Semak Laporan Saya sebelum menghantar semula.",
@@ -632,6 +725,31 @@ class CampusStrings {
       "\u62a5\u544a\u8349\u7a3f\u5c1a\u672a\u63d0\u4ea4\uff0c\u662f\u5426\u653e\u5f03\uff1f",
     ],
 
+    'chatDepartmentSupport': [
+      'Department support',
+      'Sokongan jabatan',
+      '\u90e8\u95e8\u652f\u6301',
+    ],
+    'chatDepartmentfacilities': [
+      'Buildings, lights and maintenance',
+      'Bangunan, lampu dan penyelenggaraan',
+      '\u5efa\u7b51\u3001\u7167\u660e\u4e0e\u7ef4\u4fee',
+    ],
+    'chatDepartmentcleaner': [
+      'Cleanliness and waste',
+      'Kebersihan dan sampah',
+      '\u6e05\u6d01\u4e0e\u5e9f\u5f03\u7269',
+    ],
+    'chatDepartmentparking': [
+      'Parking-related concerns',
+      'Urusan tempat letak kereta',
+      '\u505c\u8f66\u76f8\u5173\u95ee\u9898',
+    ],
+    'chatDepartmentsecurity': [
+      'Campus security assistance',
+      'Bantuan keselamatan kampus',
+      '\u6821\u56ed\u5b89\u4fdd\u534f\u52a9',
+    ],
     'communityTab': ["Community", "Komuniti", "\u793e\u533a"],
     'supportTab': ["Support", "Sokongan", "\u652f\u6301"],
     'communityAudience': [

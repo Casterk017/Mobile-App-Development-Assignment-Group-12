@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app_development_assignment_group_12/Database/database.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/UserDashboard.dart';
@@ -11,6 +12,7 @@ import 'package:mobile_app_development_assignment_group_12/UserDashboard/feature
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/community_chat/views/department_support_page.dart';
 
 import 'support/fake_student_chat.dart';
+import 'student_ui_test.dart' show capturePreview;
 
 class ChatTestAuth implements StudentAuthGateway {
   final events = StreamController<void>.broadcast(sync: true);
@@ -30,16 +32,32 @@ class ChatTestAuth implements StudentAuthGateway {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+Future<void> backToChatHome(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('back-to-chat-list')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const ValueKey('back-to-chat-list')));
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<void> tapKey(WidgetTester tester, String key) async {
+  if (key.startsWith('nav-')) await backToChatHome(tester);
+  if (key == 'student-group-tab' || key == 'admin-group-tab') {
+    await backToChatHome(tester);
+    if (key == 'admin-group-tab')
+      return; // Department rows are now on Chat home.
+  }
   final finder = find.byKey(ValueKey(key));
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+  if (key == 'nav-chat') await tapKey(tester, 'student-group-tab');
 }
 
 Future<void> selectDepartment(WidgetTester tester, String label) async {
-  await tapKey(tester, 'support-department');
+  await backToChatHome(tester);
+  await tester.ensureVisible(find.text(label).last);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }
@@ -50,6 +68,20 @@ String draft(WidgetTester tester) => tester
     .text;
 
 void main() {
+  setUpAll(() async {
+    final fonts = FontLoader('LibreFranklin');
+    for (final weight in ['Regular', 'Medium', 'Bold']) {
+      fonts.addFont(
+        rootBundle.load(
+          'assets/fonts/libre_franklin/LibreFranklin-$weight.ttf',
+        ),
+      );
+    }
+    await fonts.load();
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  });
   late FakeStudentChatGateway chat;
   late ChatTestAuth auth;
   setUp(() {
@@ -60,8 +92,129 @@ void main() {
     await auth.events.close();
   });
 
+  for (final dark in [false, true]) {
+    testWidgets(
+      'department cards open the selected real chat flow in ${dark ? "dark" : "light"} mode',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: const ValueKey('student-preview'),
+            child: MyApp(
+              auth: auth,
+              chatGateway: chat,
+              initialPreferences: StudentPreferenceSnapshot(
+                themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'nav-chat');
+        await tapKey(tester, 'community-rules');
+        expect(find.text('Community guidelines'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Close'));
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'admin-group-tab');
+        expect(chat.opened, isEmpty);
+        for (final department in SupportDepartment.values) {
+          expect(
+            find.byKey(ValueKey('support-department-${department.name}')),
+            findsOneWidget,
+          );
+        }
+        await capturePreview(
+          tester,
+          dark ? 'community_departments_dark' : 'community_departments_light',
+        );
+        await tapKey(tester, 'support-department-facilities');
+        expect(chat.opened, [SupportDepartment.facilities]);
+        expect(find.byKey(const ValueKey('chat-input')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('community-composer')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
-    'Community sends confirmed messages, keeps failed drafts, refreshes and clears on logout',
+    'physical Enter sends, Shift Enter inserts a newline and failed sends keep the draft',
+    (tester) async {
+      await tester.pumpWidget(MyApp(auth: auth, chatGateway: chat));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'nav-chat');
+      final input = find.byKey(const ValueKey('chat-input'));
+      await tester.enterText(input, 'First line');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(draft(tester), 'First line\n');
+      expect(chat.community.sent, isEmpty);
+      await tester.enterText(input, 'A safety message');
+      chat.community.failSend = true;
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(draft(tester), 'A safety message');
+      expect(chat.community.sent, isEmpty);
+      chat.community.failSend = false;
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chat.community.sent, ['A safety message']);
+      expect(draft(tester), isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chat.community.sent.length, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'keyboard Send works in community and every department without a refresh button',
+    (tester) async {
+      await tester.pumpWidget(MyApp(auth: auth, chatGateway: chat));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'nav-chat');
+      expect(find.byKey(const ValueKey('refresh-chat')), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('chat-input')))
+            .textInputAction,
+        TextInputAction.send,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('chat-input')),
+        'Campus message',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+      expect(chat.community.sent, ['Campus message']);
+      expect(tester.testTextInput.isVisible, isTrue);
+      for (final department in SupportDepartment.values) {
+        await backToChatHome(tester);
+        await tapKey(tester, 'support-department-${department.name}');
+        expect(find.byKey(const ValueKey('refresh-chat')), findsNothing);
+        await tester.enterText(
+          find.byKey(const ValueKey('chat-input')),
+          'Help with ${department.name}',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pumpAndSettle();
+        expect(chat.departments[department]!.sent, [
+          'Help with ${department.name}',
+        ]);
+        expect(draft(tester), isEmpty);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Community sends confirmed messages, keeps failed drafts and clears on logout',
     (tester) async {
       chat.community.records.add(
         chatMessage('old', body: 'Stored community message'),
@@ -84,9 +237,7 @@ void main() {
       expect(draft(tester), isEmpty);
       expect(chat.community.sent, ['A constructive safety tip']);
       expect(find.text('A constructive safety tip'), findsOneWidget);
-      final before = chat.community.loads;
-      await tapKey(tester, 'refresh-chat');
-      expect(chat.community.loads, before + 1);
+      expect(find.byKey(const ValueKey('refresh-chat')), findsNothing);
       auth.events.add(null);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('login-submit')), findsOneWidget);

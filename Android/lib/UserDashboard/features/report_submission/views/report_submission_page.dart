@@ -7,6 +7,8 @@ import '../../../app/locale_controller.dart';
 import '../models/report_draft.dart';
 import '../widgets/report_submission_receipt.dart';
 import '../widgets/report_evidence_editor.dart';
+import '../widgets/report_location_banner.dart';
+import '../widgets/report_form_field_row.dart';
 import '../view_models/report_submission_view_model.dart';
 
 class ReportSubmissionResult {
@@ -23,6 +25,7 @@ class ReportSubmissionPage extends StatefulWidget {
     this.scrollController,
     this.asSheet = false,
     this.onViewLocationDetails,
+    this.locationPhoto,
   });
 
   /// This route owns and disposes its form ViewModel.
@@ -32,6 +35,10 @@ class ReportSubmissionPage extends StatefulWidget {
   final ScrollController? scrollController;
   final bool asSheet;
   final VoidCallback? onViewLocationDetails;
+
+  /// Optional image for the selected campus location; blank until supplied.
+  /// Separate from the student's incident evidence and never uploaded.
+  final Widget? locationPhoto;
   @override
   State<ReportSubmissionPage> createState() => _ReportSubmissionPageState();
 }
@@ -64,6 +71,7 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
       input.addListener(_edited);
     }
     unawaited(widget.viewModel.loadCategories());
+    unawaited(widget.viewModel.checkRecoveredPhotos());
   }
 
   void _edited() {
@@ -226,6 +234,13 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
         final receipt = vm.confirmed;
         final submitButton = FilledButton(
           key: const ValueKey('submit-report'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            textStyle: theme.textTheme.labelLarge?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           onPressed:
               vm.loading || vm.busy || vm.loadFailed || vm.categories.isEmpty
               ? null
@@ -261,17 +276,27 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
             ],
           ),
         );
-        Widget section(String number, String title) => Container(
-          margin: const EdgeInsets.only(bottom: 18),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(9),
-          ),
+        Widget section(String number, String title) => Padding(
+          padding: const EdgeInsets.only(bottom: 7),
           child: Row(
             children: [
-              Text(number, style: theme.textTheme.titleSmall),
-              const SizedBox(width: 10),
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  number,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
               Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
             ],
           ),
@@ -286,7 +311,27 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
           },
           child: Scaffold(
             appBar: AppBar(
-              title: receipt == null ? Text(s.t('reportIncident')) : null,
+              toolbarHeight: 48,
+              titleTextStyle: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+              title: receipt == null ? Text(s.t('reportNewHeading')) : null,
+              actions: [
+                if (receipt == null)
+                  IconButton(
+                    key: const ValueKey('report-information'),
+                    tooltip: s.t('reportInformation'),
+                    icon: const Icon(Icons.info_outline, size: 19),
+                    onPressed: () => showCampusSheet<void>(
+                      context: context,
+                      title: s.t('reportInformation'),
+                      child: Text(
+                        '${s.t('photoRequirements')}\n\n${s.t('reportGpsHint')}\n\n${s.t('reportSafetyHint')}',
+                      ),
+                    ),
+                  ),
+              ],
               leading: widget.asSheet
                   ? IconButton(
                       key: const ValueKey('close-report-sheet'),
@@ -301,7 +346,7 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                 ? null
                 : SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
                       child: Center(
                         heightFactor: 1,
                         child: ConstrainedBox(
@@ -353,163 +398,247 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                           key: _form,
                           child: ListView(
                             controller: widget.scrollController,
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                             children: [
-                              if (_pin != null &&
-                                  widget.onViewLocationDetails != null) ...[
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    key: const ValueKey(
-                                      'report-location-details',
-                                    ),
-                                    onPressed: vm.busy
-                                        ? null
-                                        : widget.onViewLocationDetails,
-                                    icon: const Icon(
-                                      Icons.info_outline,
-                                      size: 18,
-                                    ),
-                                    label: Text(s.t('mapLocationDetails')),
-                                  ),
+                              if (_pin != null) ...[
+                                ReportLocationBanner(
+                                  location: _pin!.location,
+                                  photo: widget.locationPhoto,
+                                  onViewDetails: widget.onViewLocationDetails,
+                                  enabled: !vm.busy,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                               ],
                               section('1', s.t('designIncidentDetails')),
-                              TextFormField(
-                                key: const ValueKey('report-title-input'),
-                                controller: _title,
-                                enabled: !vm.submitting,
-                                maxLength: 120,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  labelText: s.t('reportTitleLabel'),
-                                  counterText: '',
-                                ),
-                                validator: (value) => _validate(value, 120),
-                              ),
-                              const SizedBox(height: 20),
-                              if (vm.loading) const LinearProgressIndicator(),
-                              if (vm.loadFailed ||
-                                  (!vm.loading && vm.categories.isEmpty)) ...[
-                                Text(
-                                  s.t(
-                                    vm.loadFailed
-                                        ? 'reportCategoryLoadFailed'
-                                        : 'reportNoCategories',
-                                  ),
-                                ),
-                                TextButton(
-                                  key: const ValueKey(
-                                    'retry-report-categories',
-                                  ),
-                                  onPressed: vm.loading || vm.submitting
-                                      ? null
-                                      : vm.loadCategories,
-                                  child: Text(s.t('retry')),
-                                ),
-                              ],
-                              DropdownButtonFormField<String>(
-                                key: ValueKey(
-                                  'report-category-${vm.categories.map((c) => c.key).join(',')}',
-                                ),
-                                initialValue:
-                                    vm.categories.any((c) => c.key == _category)
-                                    ? _category
-                                    : null,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                  labelText: s.t('category'),
-                                ),
-                                items: vm.categories
-                                    .map(
-                                      (c) => DropdownMenuItem(
-                                        value: c.key,
-                                        child: Text(
-                                          CampusStrings.translations
-                                                  .containsKey(c.key)
-                                              ? s.reportCategory(c.key)
-                                              : c.label,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
+                              CampusPanel(
+                                key: const ValueKey('report-incident-fields'),
+                                padding: const EdgeInsets.all(10),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    ReportFormFieldRow(
+                                      label: s.t('reportShortTitle'),
+                                      multiline: false,
+                                      child: TextFormField(
+                                        key: const ValueKey(
+                                          'report-title-input',
+                                        ),
+                                        controller: _title,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontSize: 13,
+                                              height: 1.35,
+                                            ),
+                                        enabled: !vm.submitting,
+                                        maxLength: 120,
+                                        textCapitalization:
+                                            TextCapitalization.sentences,
+                                        textInputAction: TextInputAction.next,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 9,
+                                              ),
+                                          labelStyle: theme.textTheme.bodySmall
+                                              ?.copyWith(fontSize: 13),
+                                          counterText: '',
+                                        ),
+                                        validator: (value) =>
+                                            _validate(value, 120),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    if (vm.loading)
+                                      const LinearProgressIndicator(),
+                                    if (vm.loadFailed ||
+                                        (!vm.loading &&
+                                            vm.categories.isEmpty)) ...[
+                                      Text(
+                                        s.t(
+                                          vm.loadFailed
+                                              ? 'reportCategoryLoadFailed'
+                                              : 'reportNoCategories',
                                         ),
                                       ),
-                                    )
-                                    .toList(),
-                                onChanged: vm.loading || vm.submitting
-                                    ? null
-                                    : (value) =>
-                                          setState(() => _category = value),
-                                validator: (value) =>
-                                    value == null ||
-                                        !vm.categories.any(
-                                          (c) => c.key == value,
-                                        )
-                                    ? s.t('reportFieldRequired')
-                                    : null,
-                              ),
-                              const SizedBox(height: 20),
-                              TextFormField(
-                                key: const ValueKey('report-location-input'),
-                                controller: _location,
-                                enabled: !vm.submitting,
-                                readOnly: _pin != null,
-                                maxLength: 200,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  labelText: s.t('location'),
-                                  counterText: '',
-                                  prefixIcon: const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 20,
-                                  ),
+                                      TextButton(
+                                        key: const ValueKey(
+                                          'retry-report-categories',
+                                        ),
+                                        onPressed: vm.loading || vm.submitting
+                                            ? null
+                                            : vm.loadCategories,
+                                        child: Text(s.t('retry')),
+                                      ),
+                                    ],
+                                    ReportFormFieldRow(
+                                      label: s.t('category'),
+                                      multiline: false,
+                                      child: DropdownButtonFormField<String>(
+                                        key: ValueKey(
+                                          'report-category-${vm.categories.map((c) => c.key).join(',')}',
+                                        ),
+                                        initialValue:
+                                            vm.categories.any(
+                                              (c) => c.key == _category,
+                                            )
+                                            ? _category
+                                            : null,
+                                        isExpanded: true,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(fontSize: 13),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 9,
+                                              ),
+                                          labelStyle: theme.textTheme.bodySmall
+                                              ?.copyWith(fontSize: 13),
+                                        ),
+                                        items: vm.categories
+                                            .map(
+                                              (c) => DropdownMenuItem(
+                                                value: c.key,
+                                                child: Text(
+                                                  CampusStrings.translations
+                                                          .containsKey(c.key)
+                                                      ? s.reportCategory(c.key)
+                                                      : c.label,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: vm.loading || vm.submitting
+                                            ? null
+                                            : (value) => setState(
+                                                () => _category = value,
+                                              ),
+                                        validator: (value) =>
+                                            value == null ||
+                                                !vm.categories.any(
+                                                  (c) => c.key == value,
+                                                )
+                                            ? s.t('reportFieldRequired')
+                                            : null,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    ReportFormFieldRow(
+                                      label: s.t('location'),
+                                      multiline: false,
+                                      child: TextFormField(
+                                        key: const ValueKey(
+                                          'report-location-input',
+                                        ),
+                                        controller: _location,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontSize: 13,
+                                              height: 1.35,
+                                            ),
+                                        enabled: !vm.submitting,
+                                        readOnly: _pin != null,
+                                        maxLength: 200,
+                                        textCapitalization:
+                                            TextCapitalization.sentences,
+                                        textInputAction: TextInputAction.next,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 9,
+                                              ),
+                                          labelStyle: theme.textTheme.bodySmall
+                                              ?.copyWith(fontSize: 13),
+                                          counterText: '',
+                                          suffixIcon: _pin == null
+                                              ? null
+                                              : IconButton(
+                                                  key: const ValueKey(
+                                                    'clear-report-pin',
+                                                  ),
+                                                  tooltip: s.t(
+                                                    'reportChangeLocation',
+                                                  ),
+                                                  onPressed: vm.submitting
+                                                      ? null
+                                                      : () => setState(
+                                                          () => _pin = null,
+                                                        ),
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .edit_location_alt_outlined,
+                                                    size: 17,
+                                                  ),
+                                                ),
+                                        ),
+                                        validator: (value) =>
+                                            _validate(value, 200),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    ReportFormFieldRow(
+                                      label: s.t('description'),
+                                      multiline: true,
+                                      child: TextFormField(
+                                        key: const ValueKey(
+                                          'report-description-input',
+                                        ),
+                                        controller: _description,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontSize: 13,
+                                              height: 1.35,
+                                            ),
+                                        enabled: !vm.submitting,
+                                        minLines: 2,
+                                        maxLines: 5,
+                                        maxLength: 2000,
+                                        textCapitalization:
+                                            TextCapitalization.sentences,
+                                        keyboardType: TextInputType.multiline,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 9,
+                                              ),
+                                          labelStyle: theme.textTheme.bodySmall
+                                              ?.copyWith(fontSize: 13),
+                                          alignLabelWithHint: true,
+                                          counterText: '',
+                                        ),
+                                        validator: (value) => _validate(
+                                          value,
+                                          2000,
+                                          multiline: true,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                validator: (value) => _validate(value, 200),
-                              ),
-                              if (_pin != null)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    key: const ValueKey('clear-report-pin'),
-                                    onPressed: vm.submitting
-                                        ? null
-                                        : () => setState(() => _pin = null),
-                                    child: Text(s.t('reportChangeLocation')),
-                                  ),
-                                ),
-                              const SizedBox(height: 20),
-                              TextFormField(
-                                key: const ValueKey('report-description-input'),
-                                controller: _description,
-                                enabled: !vm.submitting,
-                                minLines: 3,
-                                maxLines: 8,
-                                maxLength: 2000,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                keyboardType: TextInputType.multiline,
-                                decoration: InputDecoration(
-                                  labelText: s.t('description'),
-                                  alignLabelWithHint: true,
-                                ),
-                                validator: (value) =>
-                                    _validate(value, 2000, multiline: true),
-                              ),
-                              const SizedBox(height: 20),
-                              if (vm.mediaPicker != null ||
-                                  vm.locationSource != null)
-                                section('2', s.t('designEvidence')),
-                              ReportEvidenceEditor(vm: vm),
-                              const SizedBox(height: 16),
-                              Text(
-                                s.t('reportSafetyHint'),
-                                style: theme.textTheme.bodySmall,
                               ),
                               const SizedBox(height: 12),
+                              if (vm.mediaPicker != null ||
+                                  vm.locationSource != null)
+                                section('2', s.t('reportEvidenceHeading')),
+                              if (vm.mediaPicker != null ||
+                                  vm.locationSource != null)
+                                CampusPanel(
+                                  key: const ValueKey('report-evidence-panel'),
+                                  padding: const EdgeInsets.all(10),
+                                  child: ReportEvidenceEditor(vm: vm),
+                                ),
+                              const SizedBox(height: 4),
                             ],
                           ),
                         ),

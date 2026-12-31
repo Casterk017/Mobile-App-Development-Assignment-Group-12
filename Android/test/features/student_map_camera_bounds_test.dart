@@ -146,7 +146,11 @@ void main() {
     final camera = RecordingMapCamera();
     map!.onMapCreated!(camera);
     const outside = CameraPosition(target: LatLng(2.36, 111.87), zoom: 0);
+    map!.onCameraMoveStarted!();
     map!.onCameraMove!(outside);
+    await tester.pumpAndSettle();
+    expect(camera.updates, isEmpty);
+    map!.onCameraIdle!();
     await tester.pumpAndSettle();
     expect(
       camera.updates.single.toJson(),
@@ -157,6 +161,7 @@ void main() {
     map!.onCameraMove!(
       CameraPosition(target: UtsCampusConfig.center, zoom: 20),
     );
+    map!.onCameraIdle!();
     await tester.pumpAndSettle();
     final zoomedTargets = map!.cameraTargetBounds.bounds!;
     expect(
@@ -184,7 +189,7 @@ void main() {
   });
 
   testWidgets(
-    'latest preview drag is corrected after a pending camera update',
+    'preview never corrects an active drag even after an older update finishes',
     (tester) async {
       await tester.runAsync(CampusPinIcon.load);
       GoogleMap? map;
@@ -213,6 +218,8 @@ void main() {
       map!.onCameraMove!(
         const CameraPosition(target: LatLng(2.36, 111.87), zoom: 19),
       );
+      map!.onCameraIdle!();
+      map!.onCameraMoveStarted!();
       map!.onCameraMove!(
         const CameraPosition(target: LatLng(2.32, 111.82), zoom: 19),
       );
@@ -220,6 +227,9 @@ void main() {
       final pending = camera.pending!;
       camera.pending = null;
       pending.complete();
+      await tester.pumpAndSettle();
+      expect(camera.updates.length, 1);
+      map!.onCameraIdle!();
       await tester.pumpAndSettle();
       final area = CampusPreviewCamera(
         bounds: UtsCampusConfig.bounds,

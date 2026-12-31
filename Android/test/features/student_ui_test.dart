@@ -45,6 +45,17 @@ Future<void> pumpStudentApp(
   await enterPreview(tester);
 }
 
+Future<void> openChatRoom(WidgetTester tester, String key) async {
+  if (find.byKey(const ValueKey('back-to-chat-list')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const ValueKey('back-to-chat-list')));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+}
+
 Future<void> enterPreview(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(const ValueKey('preview-dashboard')));
   await tester.pumpAndSettle();
@@ -67,6 +78,15 @@ Future<void> revealSetting(
         )
         .first,
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openAppearanceOptions(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('theme-dark')).evaluate().isNotEmpty) return;
+  final row = find.byKey(const ValueKey('appearance-settings'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
@@ -349,9 +369,10 @@ void main() {
     await pumpStudentApp(tester);
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
+    await openChatRoom(tester, 'student-group-tab');
     final input = find.byKey(const ValueKey('chat-input'));
     await tester.enterText(input, 'Student draft');
-    await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+    await openChatRoom(tester, 'admin-group-tab');
     await tester.pumpAndSettle();
     expect(find.text('Department Admin'), findsOneWidget);
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
@@ -362,12 +383,12 @@ void main() {
     await capturePreview(tester, 'admin_group');
     expect(find.text('A message only for the admin group'), findsOneWidget);
     await tester.enterText(input, 'Admin draft');
-    await tester.tap(find.byKey(const ValueKey('student-group-tab')));
+    await openChatRoom(tester, 'student-group-tab');
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(input).controller!.text, 'Student draft');
     expect(find.text('A message only for the admin group'), findsNothing);
     expect(find.text('Department Admin'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+    await openChatRoom(tester, 'admin-group-tab');
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(input).controller!.text, 'Admin draft');
     expect(tester.takeException(), isNull);
@@ -424,7 +445,7 @@ void main() {
           find.byKey(const ValueKey('admin-group-tab')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('admin-group-tab')));
+        await openChatRoom(tester, 'admin-group-tab');
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byKey(const ValueKey('chat-input')));
         await tester.pumpAndSettle();
@@ -480,7 +501,7 @@ void main() {
     expect(find.text('Your student space'), findsNothing);
     expect(find.byIcon(Icons.translate_outlined), findsNothing);
     expect(find.text('Edmund Chai En Yun'), findsOneWidget);
-    expect(find.text('Welcome,'), findsOneWidget);
+    expect(find.text('Welcome back,'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
     await capturePreview(tester, 'home');
     expect(
@@ -500,6 +521,7 @@ void main() {
     await chooseReportStatus(tester, 'resolved');
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
+    await openChatRoom(tester, 'student-group-tab');
     await tester.enterText(
       find.byKey(const ValueKey('chat-input')),
       'A fictional safety tip',
@@ -519,6 +541,8 @@ void main() {
     expect(find.text('Department Admin'), findsNothing);
     expect(find.text('You'), findsWidgets);
     await capturePreview(tester, 'chat');
+    await tester.tap(find.byKey(const ValueKey('back-to-chat-list')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav-ranking')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('All time'));
@@ -549,6 +573,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
+    await openChatRoom(tester, 'student-group-tab');
     expect(find.text('A fictional safety tip'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -562,6 +587,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
       await capturePreview(tester, 'settings_light');
+      await openAppearanceOptions(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('theme-dark')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme-dark')));
@@ -575,6 +601,8 @@ void main() {
             .brightness,
         Brightness.dark,
       );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await capturePreview(tester, 'settings_dark');
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -594,6 +622,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('student-settings')));
       await tester.pumpAndSettle();
+      await openAppearanceOptions(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('theme-light')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme-light')));
@@ -603,6 +632,7 @@ void main() {
             .brightness,
         Brightness.light,
       );
+      await openAppearanceOptions(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('theme-system')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('theme-system')));
@@ -673,12 +703,7 @@ void main() {
   ) async {
     await pumpStudentApp(tester);
     expect(find.byKey(const ValueKey('report-incident')), findsNothing);
-    expect(
-      find.text(
-        'Tap the red pin for the area where you want to report an incident.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Tap a red pin to report'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('get-help')));
     await tester.pumpAndSettle();
     await capturePreview(tester, 'safety_help');
@@ -769,9 +794,12 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('save-profile')));
     await tester.pumpAndSettle();
+    await openAppearanceOptions(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('theme-dark')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-dark')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('language-settings')));
     await tester.pumpAndSettle();
@@ -1137,6 +1165,10 @@ void main() {
     await pumpStudentApp(tester);
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
+    await openChatRoom(tester, 'student-group-tab');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-home-list')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('dashboard-user-name')), findsOneWidget);
@@ -1185,7 +1217,7 @@ void main() {
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('No successfully submitted reports'),
+      find.text('No reports to show'),
       200,
       scrollable: find
           .byWidgetPredicate(
@@ -1195,7 +1227,7 @@ void main() {
           )
           .first,
     );
-    expect(find.text('No successfully submitted reports'), findsOneWidget);
+    expect(find.text('No reports to show'), findsOneWidget);
     await tester.pumpWidget(host(CommunityChatPage(viewModel: chat)));
     await tester.pumpAndSettle();
     expect(find.text('Start a thoughtful conversation'), findsOneWidget);
@@ -1266,6 +1298,7 @@ void main() {
       await pumpStudentApp(tester);
       await tester.tap(find.byKey(const ValueKey('nav-chat')));
       await tester.pumpAndSettle();
+      await openChatRoom(tester, 'student-group-tab');
       expect(find.byType(PopupMenuButton<String>), findsNothing);
       expect(find.byIcon(Icons.more_horiz), findsNothing);
       final composer = find.byKey(const ValueKey('chat-input'));
@@ -1292,6 +1325,7 @@ void main() {
     await pumpStudentApp(tester);
     await tester.tap(find.byKey(const ValueKey('nav-chat')));
     await tester.pumpAndSettle();
+    await openChatRoom(tester, 'student-group-tab');
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
     await tester.tap(find.byKey(const ValueKey('chat-input')));

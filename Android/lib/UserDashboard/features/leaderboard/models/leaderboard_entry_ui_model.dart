@@ -16,6 +16,13 @@ class LeaderboardEntryUiModel {
   final int verifiedContributions;
 
   String get initials {
+    final words = alias
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (words.length == 1)
+      return String.fromCharCodes(words.single.runes.take(2)).toUpperCase();
     final value = alias
         .trim()
         .split(RegExp(r'\s+'))

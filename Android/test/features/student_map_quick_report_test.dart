@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/presentation/campus_pin_icon.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/data/models.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/presentation/campus_map_view.dart';
+import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/presentation/pin_details_sheet.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/navigation/map_external_bridges.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/UserDashboard.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/report_submission/views/report_submission_page.dart';
@@ -107,6 +108,91 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'report banner and popup share admin images after replacement and removal',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final auth = FakeAuth()..restored = student();
+      addTearDown(auth.events.close);
+      final gateway = FakeSubmission();
+      await tester.pumpWidget(
+        MyApp(auth: auth, submissionGateway: gateway, reportsGateway: gateway),
+      );
+      await tester.pumpAndSettle();
+      String imageUrl(Image image) {
+        final provider = image.image;
+        return (provider is ResizeImage
+                ? provider.imageProvider as NetworkImage
+                : provider as NetworkImage)
+            .url;
+      }
+
+      for (final urls in <List<String>>[
+        [
+          'https://example.test/pin-images/main/original.jpg',
+          'https://example.test/pin-images/main/second.jpg',
+        ],
+        ['https://example.test/pin-images/main/replaced.jpg'],
+        [],
+      ]) {
+        // Each selection represents the latest pin returned by a map refresh.
+        final pin = BlockPinModel(
+          id: 'pin_main_entrance',
+          blockName: 'UTS Main Entrance',
+          sectionTitle: 'Entrance',
+          description: 'The main entrance.',
+          lat: 2.34125,
+          lng: 111.842444,
+          imageUrls: urls,
+        );
+        final context = tester.element(
+          find.byKey(const ValueKey('map-report-instruction')),
+        );
+        MapReportHost.of(context)!.onReport!(
+          MapReportLocation(
+            pinId: pin.id,
+            blockName: pin.blockName,
+            sectionTitle: pin.sectionTitle,
+            lat: pin.lat,
+            lng: pin.lng,
+            details: pin,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final banner = find.byKey(
+          const ValueKey('report-location-photo-pin_main_entrance'),
+        );
+        if (urls.isEmpty) {
+          expect(banner, findsNothing);
+          expect(
+            find.byKey(const ValueKey('report-location-photo-placeholder')),
+            findsOneWidget,
+          );
+        } else {
+          expect(imageUrl(tester.widget<Image>(banner)), urls.first);
+          await tapKey(tester, 'report-location-details');
+          final popupImages = find.descendant(
+            of: find.byType(PinDetailsSheet),
+            matching: find.byType(Image),
+          );
+          expect(
+            imageUrl(tester.widgetList<Image>(popupImages).first),
+            urls.first,
+          );
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+        expect(gateway.sent, isEmpty);
+        await tapKey(tester, 'close-report-sheet');
+        expect(find.byType(ReportSubmissionPage), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Home location opens protected report sheet, retains draft and submits selected pin',

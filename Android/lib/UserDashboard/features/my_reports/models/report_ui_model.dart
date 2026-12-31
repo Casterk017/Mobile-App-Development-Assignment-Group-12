@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 enum ReportStatus {
-  pending('pending', Color(0xFF825500)),
-  inProgress('inProgress', Color(0xFF205DA8)),
-  resolved('resolved', Color(0xFF176C50)),
-  rejected('rejected', Color(0xFFB3261E));
+  pending('pending', Color(0xFF8A5A00)),
+  inProgress('inProgress', Color(0xFF1B4F9C)),
+  resolved('resolved', Color(0xFF1B5545)),
+  rejected('rejected', Color(0xFF9B2C2C));
 
   const ReportStatus(this.labelKey, this.color);
   final String labelKey;
@@ -12,20 +12,20 @@ enum ReportStatus {
   Color displayColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? switch (this) {
-          ReportStatus.pending => const Color(0xFFF0CF87),
-          ReportStatus.inProgress => const Color(0xFFA9CDFF),
-          ReportStatus.resolved => const Color(0xFF9BDDBD),
-          ReportStatus.rejected => const Color(0xFFFFB4AB),
+          ReportStatus.pending => const Color(0xFFF5C86A),
+          ReportStatus.inProgress => const Color(0xFF9CC4FF),
+          ReportStatus.resolved => const Color(0xFF9FDBC5),
+          ReportStatus.rejected => const Color(0xFFF5A3A3),
         }
       : color;
 
   Color backgroundColor(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return switch (this) {
-      ReportStatus.pending => Color(dark ? 0xFF463A1D : 0xFFFFF4CC),
-      ReportStatus.inProgress => Color(dark ? 0xFF203A57 : 0xFFE8F1FF),
-      ReportStatus.resolved => Color(dark ? 0xFF203F32 : 0xFFE4F4EA),
-      ReportStatus.rejected => Color(dark ? 0xFF512C2E : 0xFFFDE9E7),
+      ReportStatus.pending => Color(dark ? 0xFF3B2E10 : 0xFFFFF1D6),
+      ReportStatus.inProgress => Color(dark ? 0xFF17304F : 0xFFDCEAFF),
+      ReportStatus.resolved => Color(dark ? 0xFF1F4A3C : 0xFFD6F3E7),
+      ReportStatus.rejected => Color(dark ? 0xFF4A2323 : 0xFFFDE3E3),
     };
   }
 }

@@ -34,10 +34,9 @@ class ChatMessageBubble extends StatelessWidget {
         .map((part) => String.fromCharCode(part.runes.first))
         .join()
         .toUpperCase();
-    final foreground = isMine ? Colors.white : scheme.onSurface;
-    final metadata = isMine
-        ? Colors.white.withValues(alpha: .85)
-        : scheme.onSurfaceVariant;
+    final dark = theme.brightness == Brightness.dark;
+    final foreground = isMine ? CampusColors.ink : scheme.onSurface;
+    final metadata = isMine ? CampusColors.primary : scheme.onSurfaceVariant;
 
     Widget messageBody() => Column(
       crossAxisAlignment: isMine
@@ -100,13 +99,29 @@ class ChatMessageBubble extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 9, 12, 6),
               decoration: BoxDecoration(
                 color: isMine
-                    ? CampusColors.primary
-                    : admin
-                    ? scheme.surface
-                    : scheme.surfaceContainerLow,
-                border: admin && !isMine
-                    ? Border.all(color: scheme.primary.withValues(alpha: .35))
+                    ? null
+                    : (dark ? CampusColors.darkSurfaceMuted : scheme.surface),
+                gradient: isMine
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFCCF3E4), Color(0xFF9FDBC5)],
+                      )
                     : null,
+                border: Border.all(
+                  color: isMine
+                      ? const Color(0xFF8DCCB5)
+                      : scheme.outlineVariant.withValues(
+                          alpha: admin ? 1 : .75,
+                        ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .08 : .025),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(12),
                   topRight: const Radius.circular(12),
@@ -147,6 +162,7 @@ class ChatMessageBubble extends StatelessWidget {
                           ),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         height: 1.4,
+                        fontSize: 13,
                         color: foreground,
                       ),
                     ),
@@ -190,7 +206,7 @@ class ChatMessageBubble extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) => Padding(
-        padding: EdgeInsets.only(bottom: grouped ? 8 : 18),
+        padding: EdgeInsets.only(bottom: grouped ? 7 : 15),
         child: Align(
           alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
           child: ConstrainedBox(
@@ -203,20 +219,19 @@ class ChatMessageBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (grouped)
-                        const SizedBox(width: 36)
+                        const SizedBox(width: 32)
                       else
                         ExcludeSemantics(
                           child: CircleAvatar(
                             key: ValueKey('chat-avatar-${message.id}'),
-                            radius: 18,
-                            backgroundColor: admin
-                                ? CampusColors.primary
-                                : scheme.primaryContainer,
-                            foregroundColor: admin
-                                ? Colors.white
-                                : scheme.primary,
+                            radius: 16,
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.primary,
                             child: admin
-                                ? const Icon(Icons.shield_outlined, size: 21)
+                                ? const Icon(
+                                    Icons.verified_user_outlined,
+                                    size: 19,
+                                  )
                                 : Text(
                                     initials.isEmpty ? '?' : initials,
                                     style: theme.textTheme.labelMedium

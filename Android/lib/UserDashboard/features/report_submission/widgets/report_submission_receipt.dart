@@ -44,13 +44,13 @@ class ReportSubmissionReceipt extends StatelessWidget {
     );
     return ListView(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       children: [
         Center(
           child: CircleAvatar(
-            radius: 36,
+            radius: 28,
             backgroundColor: colors.primaryContainer,
-            child: Icon(Icons.check_rounded, size: 42, color: colors.primary),
+            child: Icon(Icons.check_rounded, size: 34, color: colors.primary),
           ),
         ),
         const SizedBox(height: 20),
@@ -65,7 +65,7 @@ class ReportSubmissionReceipt extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
         CampusPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,7 +107,7 @@ class ReportSubmissionReceipt extends StatelessWidget {
                   ReportStatusChip(report: report),
                 ],
               ),
-              const Divider(height: 28),
+              const Divider(height: 22),
               Text(report.title, style: theme.textTheme.titleMedium),
               const SizedBox(height: 16),
               detail(
@@ -115,7 +115,7 @@ class ReportSubmissionReceipt extends StatelessWidget {
                 s.t('location'),
                 report.location,
               ),
-              const Divider(height: 28),
+              const Divider(height: 22),
               detail(
                 Icons.schedule_outlined,
                 s.t('submittedAt'),
@@ -125,7 +125,7 @@ class ReportSubmissionReceipt extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 22),
         FilledButton(
           key: const ValueKey('submitted-view-reports'),
           onPressed: onViewReports,

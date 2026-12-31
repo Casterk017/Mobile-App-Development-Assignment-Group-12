@@ -1,16 +1,79 @@
 import 'package:flutter/material.dart';
 
+/// Values mirrored from AdminDashboard/theme.css in the team's admin branch.
 abstract final class CampusColors {
-  // Emerald accents and restrained mint surfaces for the student interface.
-  static const mint = Color(0xFFA9DFCB);
-  static const mintSoft = Color(0xFFD4EFE5);
-  static const background = Color(0xFFFAFBFA);
+  static const mint = Color(0xFFBFEBdd);
+  static const mintSoft = Color(0xFFDFF5EC);
+  static const background = Color(0xFFF0FAF6);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFEDF3F0);
-  static const primary = Color(0xFF075E4E);
-  static const ink = Color(0xFF172E27);
-  static const muted = Color(0xFF526A61);
-  static const outline = Color(0xFFDFE9E5);
+  static const surfaceMuted = Color(0xFFF6FCF9);
+  static const primary = Color(0xFF246B57);
+  static const ink = Color(0xFF1C3D33);
+  static const muted = Color(0xFF5A756B);
+  static const outline = Color(0xFFCCE6DC);
+  static const darkBackground = Color(0xFF10221B);
+  static const darkSurface = Color(0xFF182C26);
+  static const darkSurfaceMuted = Color(0xFF1D342D);
+  static const darkMint = Color(0xFF284D40);
+  static const darkPrimary = Color(0xFF9FDBC5);
+  static const darkInk = Color(0xFFE3F2EB);
+  static const darkMuted = Color(0xFFB1C9BD);
+  static const darkOutline = Color(0xFF3A5649);
+
+  static LinearGradient heroGradient(BuildContext context) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: Theme.of(context).brightness == Brightness.dark
+        ? const [Color(0xFF1F5B4A), Color(0xFF2C7F69)]
+        : const [primary, Color(0xFF3A9B80)],
+  );
+
+  static BoxDecoration heroDecoration(
+    BuildContext context, {
+    double radius = 16,
+  }) => BoxDecoration(
+    gradient: heroGradient(context),
+    borderRadius: BorderRadius.circular(radius),
+  );
+}
+
+/// Admin hero: emerald/teal diagonal gradient with the same upper-right glow.
+class CampusHero extends StatelessWidget {
+  const CampusHero({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 16,
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: CampusColors.heroDecoration(context, radius: radius),
+    child: Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: RadialGradient(
+          center: const Alignment(.8, -1),
+          radius: 1.1,
+          colors: [
+            Colors.white.withValues(alpha: .22),
+            Colors.white.withValues(alpha: 0),
+          ],
+          stops: const [0, .75],
+        ),
+      ),
+      child: IconTheme(
+        data: const IconThemeData(color: Colors.white),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Colors.white),
+          child: child,
+        ),
+      ),
+    ),
+  );
 }
 
 ThemeData campusTheme({Brightness brightness = Brightness.light}) {
@@ -18,37 +81,44 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
   final scheme =
       ColorScheme.fromSeed(
         brightness: brightness,
-        seedColor: CampusColors.mint,
-        primary: dark ? CampusColors.mint : CampusColors.primary,
-        secondary: dark ? const Color(0xFFB9CCC0) : CampusColors.primary,
-        surface: dark ? const Color(0xFF1D2C25) : CampusColors.surface,
+        seedColor: CampusColors.primary,
       ).copyWith(
-        onPrimary: dark ? const Color(0xFF163B2B) : CampusColors.surface,
-        primaryContainer: dark
-            ? const Color(0xFF244437)
-            : CampusColors.mintSoft,
-        onPrimaryContainer: dark ? const Color(0xFFE0EDE2) : CampusColors.ink,
-        secondaryContainer: dark ? const Color(0xFF3C5547) : CampusColors.mint,
-        onSecondaryContainer: dark ? const Color(0xFFE0EDE2) : CampusColors.ink,
-        onSurface: dark ? const Color(0xFFE5EBE4) : CampusColors.ink,
-        onSurfaceVariant: dark ? const Color(0xFFB8C4B9) : CampusColors.muted,
+        primary: dark ? CampusColors.darkPrimary : CampusColors.primary,
+        onPrimary: dark ? CampusColors.darkBackground : Colors.white,
+        secondary: dark ? CampusColors.darkPrimary : CampusColors.primary,
+        onSecondary: dark ? CampusColors.darkBackground : Colors.white,
+        primaryContainer: dark ? CampusColors.darkMint : CampusColors.mintSoft,
+        onPrimaryContainer: dark ? CampusColors.darkInk : CampusColors.ink,
+        secondaryContainer: dark ? CampusColors.darkMint : CampusColors.mint,
+        onSecondaryContainer: dark ? CampusColors.darkInk : CampusColors.ink,
+        surface: dark ? CampusColors.darkSurface : CampusColors.surface,
+        onSurface: dark ? CampusColors.darkInk : CampusColors.ink,
+        onSurfaceVariant: dark ? CampusColors.darkMuted : CampusColors.muted,
         surfaceContainerLowest: dark
-            ? const Color(0xFF141B16)
+            ? CampusColors.darkBackground
             : CampusColors.surface,
         surfaceContainerLow: dark
-            ? const Color(0xFF1C241E)
+            ? CampusColors.darkSurfaceMuted
             : CampusColors.surfaceMuted,
         surfaceContainer: dark
-            ? const Color(0xFF252F27)
+            ? CampusColors.darkSurface
             : CampusColors.surfaceMuted,
         surfaceContainerHigh: dark
-            ? const Color(0xFF2C372E)
-            : const Color(0xFFE9EDE7),
+            ? CampusColors.darkSurfaceMuted
+            : CampusColors.mintSoft,
         surfaceContainerHighest: dark
-            ? const Color(0xFF344036)
-            : const Color(0xFFE3E9E1),
-        outline: dark ? const Color(0xFF7E9080) : const Color(0xFF859488),
-        outlineVariant: dark ? const Color(0xFF3E4B40) : CampusColors.outline,
+            ? CampusColors.darkMint
+            : CampusColors.mintSoft,
+        outline: dark ? CampusColors.darkOutline : CampusColors.outline,
+        outlineVariant: dark ? CampusColors.darkOutline : CampusColors.outline,
+        error: dark ? const Color(0xFFF2A29C) : const Color(0xFFB3261E),
+        onError: dark ? const Color(0xFF4A2323) : Colors.white,
+        errorContainer: dark
+            ? const Color(0xFF4A2323)
+            : const Color(0xFFFDE3E3),
+        onErrorContainer: dark
+            ? const Color(0xFFF5A3A3)
+            : const Color(0xFF9B2C2C),
       );
   final text = ThemeData(brightness: brightness).textTheme.apply(
     fontFamily: 'LibreFranklin',
@@ -61,28 +131,30 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
     fontFamily: 'LibreFranklin',
     brightness: brightness,
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF141F1B)
+        ? CampusColors.darkBackground
         : CampusColors.background,
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? const Color(0xFF141F1B) : CampusColors.background,
+      backgroundColor: dark
+          ? CampusColors.darkBackground
+          : CampusColors.background,
       foregroundColor: scheme.onSurface,
       centerTitle: false,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
         fontFamily: 'LibreFranklin',
-        fontSize: 24,
+        fontSize: 23,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
       ),
     ),
     textTheme: text.copyWith(
       headlineMedium: text.headlineMedium?.copyWith(
-        fontSize: 26,
+        fontSize: 25,
         fontWeight: FontWeight.w700,
         height: 1.2,
       ),
       headlineSmall: text.headlineSmall?.copyWith(
-        fontSize: 24,
+        fontSize: 23,
         fontWeight: FontWeight.w700,
         height: 1.25,
       ),
@@ -91,15 +163,15 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
         fontWeight: FontWeight.w700,
       ),
       titleMedium: text.titleMedium?.copyWith(
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
       titleSmall: text.titleSmall?.copyWith(
         fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
-      bodyLarge: text.bodyLarge?.copyWith(fontSize: 14, height: 1.4),
-      bodyMedium: text.bodyMedium?.copyWith(fontSize: 14, height: 1.4),
+      bodyLarge: text.bodyLarge?.copyWith(fontSize: 13.5, height: 1.45),
+      bodyMedium: text.bodyMedium?.copyWith(fontSize: 13.5, height: 1.45),
       bodySmall: text.bodySmall?.copyWith(fontSize: 12, height: 1.4),
     ),
     cardTheme: CardThemeData(
@@ -127,7 +199,7 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: dark ? scheme.surface : CampusColors.background,
+      backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: scheme.primaryContainer,
       iconTheme: WidgetStateProperty.resolveWith(
@@ -140,7 +212,7 @@ ThemeData campusTheme({Brightness brightness = Brightness.light}) {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontFamily: 'LibreFranklin',
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w700
               : FontWeight.w500,
@@ -297,12 +369,14 @@ class CampusTabs<T> extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.keys,
+    this.compact = false,
   });
   final List<T> values;
   final List<String> labels;
   final T selected;
   final ValueChanged<T> onSelected;
   final List<Key>? keys;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -310,29 +384,36 @@ class CampusTabs<T> extends StatelessWidget {
       builder: (context, constraints) {
         final scroll =
             MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
-            constraints.maxWidth < values.length * 108;
+            constraints.maxWidth < values.length * (compact ? 78 : 108);
         Widget item(int i) => Semantics(
           selected: selected == values[i],
           child: TextButton(
             key: keys?[i],
             onPressed: () => onSelected(values[i]),
             style: TextButton.styleFrom(
-              minimumSize: const Size(96, 48),
+              minimumSize: const Size(96, 44),
               backgroundColor: selected == values[i]
-                  ? theme.colorScheme.primaryContainer
+                  ? theme.colorScheme.primary
                   : Colors.transparent,
               foregroundColor: selected == values[i]
-                  ? theme.colorScheme.onPrimaryContainer
+                  ? theme.colorScheme.onPrimary
                   : theme.colorScheme.onSurfaceVariant,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(24),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              textStyle: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: selected == values[i]
-                    ? FontWeight.w700
-                    : FontWeight.w500,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 16,
+                vertical: 8,
               ),
+              textStyle:
+                  (compact
+                          ? theme.textTheme.labelSmall
+                          : theme.textTheme.labelLarge)
+                      ?.copyWith(
+                        fontWeight: selected == values[i]
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
             ),
             child: Text(labels[i], textAlign: TextAlign.center),
           ),
@@ -342,7 +423,8 @@ class CampusTabs<T> extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             border: Border.all(color: theme.colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(28),
+            color: theme.colorScheme.surface,
           ),
           child: scroll
               ? SingleChildScrollView(
@@ -534,7 +616,18 @@ class CampusPanel extends StatelessWidget {
     decoration: BoxDecoration(
       color: color ?? Theme.of(context).colorScheme.surface,
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: [
+        BoxShadow(
+          color:
+              (Theme.of(context).brightness == Brightness.dark
+                      ? Colors.black
+                      : CampusColors.ink)
+                  .withValues(alpha: .04),
+          blurRadius: 18,
+          offset: const Offset(0, 5),
+        ),
+      ],
     ),
     child: Material(type: MaterialType.transparency, child: child),
   );

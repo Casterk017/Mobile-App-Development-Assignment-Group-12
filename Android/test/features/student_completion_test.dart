@@ -40,7 +40,10 @@ class Picker implements ReportMediaPicker {
   bool fail = false;
   Completer<List<ReportPhoto>>? pending;
   @override
-  Future<List<ReportPhoto>> pick(int remaining) async {
+  Future<List<ReportPhoto>> pick(
+    int remaining, {
+    ReportPhotoSource source = ReportPhotoSource.gallery,
+  }) async {
     if (fail) throw StateError('picker');
     return pending == null ? selection : pending!.future;
   }
@@ -460,6 +463,7 @@ void main() {
           .first,
     );
     await tapKey(tester, 'add-report-photos');
+    await tapKey(tester, 'report-photo-gallery');
     expect(vm.photos.length, 1);
     await tapKey(tester, 'remove-report-photo-0');
     expect(vm.photos, isEmpty);
