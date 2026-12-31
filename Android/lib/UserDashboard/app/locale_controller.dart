@@ -90,6 +90,27 @@ class CampusStrings {
   }
 
   static const Map<String, List<String>> translations = {
+    'notifications': ['Notifications', 'Pemberitahuan', '通知'],
+    'noNewNotifications': [
+      'No new notifications',
+      'Tiada pemberitahuan baharu',
+      '暂无新通知',
+    ],
+    'unreadSyncError': [
+      'Unread counts could not be updated',
+      'Bilangan belum dibaca gagal dikemas kini',
+      '未读数量更新失败',
+    ],
+    'activityStorageError': [
+      'Read status could not be saved on this device.',
+      'Status bacaan tidak dapat disimpan pada peranti ini.',
+      '无法在此设备上保存已读状态。',
+    ],
+    'reportNotificationMessage': [
+      'Report {id} updated to {status}',
+      'Laporan {id} dikemas kini kepada {status}',
+      '报告 {id} 已更新为{status}',
+    ],
     "homeWelcomeBack": ["Welcome back,", "Selamat kembali,", "?????"],
     "homeMapInstruction": [
       "Tap a red pin to report",
@@ -725,6 +746,81 @@ class CampusStrings {
       "\u62a5\u544a\u8349\u7a3f\u5c1a\u672a\u63d0\u4ea4\uff0c\u662f\u5426\u653e\u5f03\uff1f",
     ],
 
+    "takePhoto": ["Take photo", "Ambil foto", "\u62cd\u7167"],
+    "profilePhoto": ["Profile photo", "Foto profil", "??"],
+    "changeProfilePhoto": ["Change photo", "Tukar foto", "????"],
+    "removeProfilePhoto": ["Remove photo", "Buang foto", "????"],
+    "removeProfilePhotoBody": [
+      "Remove your profile photo and use your initials instead?",
+      "Buang foto profil dan gunakan huruf awal nama anda?",
+      "?????????????",
+    ],
+    "profilePhotoUpdated": [
+      "Profile photo updated.",
+      "Foto profil dikemas kini.",
+      "??????",
+    ],
+    "preparingProfilePhoto": [
+      "Preparing photo...",
+      "Menyediakan foto...",
+      "\u6b63\u5728\u51c6\u5907\u7167\u7247...",
+    ],
+    "profilePhotoHint": [
+      "JPG, PNG or WebP ? Up to 5 MB. Review your photo, then tap Save changes.",
+      "JPG, PNG atau WebP ? Maksimum 5 MB. Semak foto, kemudian ketik Simpan perubahan.",
+      "JPG?PNG ? WebP ? ?? 5 MB???????????",
+    ],
+    "undoProfilePhoto": ["Undo photo change", "Batal perubahan foto", "??????"],
+    "avatarPartialSave": [
+      "Your profile details were saved, but the photo update was not confirmed. Retry or reopen your profile to check.",
+      "Butiran profil disimpan, tetapi kemas kini foto tidak dapat disahkan. Cuba lagi atau buka semula profil untuk semak.",
+      "?????????????????????????????????",
+    ],
+    "avatarCameraPermission": [
+      "Allow camera access in your device settings, then try again.",
+      "Benarkan akses kamera dalam tetapan peranti, kemudian cuba lagi.",
+      "???????????????????",
+    ],
+    "avatarCameraUnavailable": [
+      "No camera is available on this device. Choose from your gallery instead.",
+      "Tiada kamera pada peranti ini. Pilih foto dari galeri.",
+      "?????????????????",
+    ],
+    "avatarPickerBusy": [
+      "Another photo picker is open. Close it and try again.",
+      "Pemilih foto lain sedang dibuka. Tutup dan cuba lagi.",
+      "???????????????????",
+    ],
+    "avatarInvalid": [
+      "Choose a valid JPG, PNG or WebP image up to 5 MB.",
+      "Pilih imej JPG, PNG atau WebP yang sah sehingga 5 MB.",
+      "?????? 5 MB ??? JPG?PNG ? WebP ???",
+    ],
+    "avatarPermission": [
+      "Allow photo access in your device settings, then try again.",
+      "Benarkan akses foto dalam tetapan peranti, kemudian cuba lagi.",
+      "???????????????????",
+    ],
+    "avatarPickError": [
+      "Could not open your photos. Please try again.",
+      "Tidak dapat membuka foto. Sila cuba lagi.",
+      "???????????",
+    ],
+    "avatarSaveError": [
+      "Could not confirm the photo update. Reopen your profile to check, or try again.",
+      "Kemas kini foto tidak dapat disahkan. Buka semula profil untuk semak atau cuba lagi.",
+      "?????????????????????????",
+    ],
+    "avatarConnectionRequired": [
+      "Photo saving is unavailable. Sign in again and retry.",
+      "Simpanan foto tidak tersedia. Log masuk semula dan cuba lagi.",
+      "????????????????",
+    ],
+    "chooseGallery": [
+      "Choose from gallery",
+      "Pilih dari galeri",
+      "\u4ece\u76f8\u518c\u9009\u62e9",
+    ],
     'chatDepartmentSupport': [
       'Department support',
       'Sokongan jabatan',

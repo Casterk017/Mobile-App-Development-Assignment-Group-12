@@ -276,6 +276,23 @@ void main() {
       );
       await fill(tester);
       await tapKey(tester, 'submit-report');
+      expect(
+        find.byKey(const ValueKey('report-review-photo-0')),
+        findsOneWidget,
+      );
+      expect(gateway.sent, isEmpty);
+      await tapKey(tester, 'report-review-photo-0');
+      final image = tester.widget<Image>(
+        find.byKey(const ValueKey('report-review-full-photo')),
+      );
+      expect((image.image as MemoryImage).bytes, png());
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(gateway.sent, isEmpty);
+      await tapKey(tester, 'close-report-review-photo');
+      expect(
+        find.byKey(const ValueKey('confirm-submit-report')),
+        findsOneWidget,
+      );
       await tapKey(tester, 'confirm-submit-report');
       expect(gateway.sent.single.photos.single.bytes, png());
       expect(vm.confirmed, isNotNull);

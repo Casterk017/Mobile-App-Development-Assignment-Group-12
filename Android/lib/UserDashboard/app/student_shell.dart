@@ -1,4 +1,12 @@
+import '../features/profile/data/student_avatar_gateway.dart';
+import '../features/profile/models/student_avatar_photo.dart';
+
 import 'package:flutter/material.dart';
+
+import 'student_preferences.dart';
+import '../features/notifications/data/student_activity_gateway.dart';
+import '../features/notifications/view_models/student_activity_controller.dart';
+import '../features/notifications/views/student_notifications_page.dart';
 
 import '../features/community_chat/view_models/community_chat_view_model.dart';
 import '../features/community_chat/view_models/student_chat_session.dart';
@@ -36,6 +44,8 @@ class StudentShell extends StatefulWidget {
     this.onNameChanged,
     this.profile,
     this.onProfileChanged,
+    this.onAvatarChanged,
+    this.avatarPicker,
     this.map,
     this.mapBuilder,
     this.onOpenMap,
@@ -43,14 +53,20 @@ class StudentShell extends StatefulWidget {
     this.reportsConnected,
     this.rankingConnected,
     this.chatSession,
+    this.activityGateway,
+    this.activityPreferences,
   }) : assert(map == null || mapBuilder == null);
   final String username;
   final bool dataConnected;
   final bool? reportsConnected;
   final bool? rankingConnected;
   final StudentChatSession? chatSession;
+  final StudentActivityGateway? activityGateway;
+  final StudentPreferences? activityPreferences;
   final StudentProfileUiModel? profile;
   final Future<void> Function(StudentProfileUiModel)? onProfileChanged;
+  final Future<String?> Function(StudentAvatarPhoto?)? onAvatarChanged;
+  final StudentAvatarPicker? avatarPicker;
   final ThemeController? themeController;
   final List<CampusHelpContact> helpContacts;
   final LocaleController localeController;
@@ -74,6 +90,7 @@ class StudentShellState extends State<StudentShell> {
     if (mounted) _navigate(1);
   }
 
+  StudentActivityController? _activity;
   int _index = 0;
   late String _displayName;
   late StudentProfileUiModel _profile;
@@ -82,6 +99,17 @@ class StudentShellState extends State<StudentShell> {
   void initState() {
     super.initState();
     _displayName = widget.username;
+    final gateway = widget.activityGateway;
+    final preferences = widget.activityPreferences;
+    if (gateway != null && preferences != null) {
+      _activity = StudentActivityController(
+        studentId: widget.reportsViewModel.currentStudentId,
+        reports: widget.reportsViewModel,
+        gateway: gateway,
+        read: preferences.readString,
+        write: preferences.writeString,
+      )..addListener(_activityChanged);
+    }
     _profile =
         widget.profile ??
         StudentProfileUiModel(displayName: widget.username, studentId: '');
@@ -94,6 +122,27 @@ class StudentShellState extends State<StudentShell> {
     if (oldWidget.profile != widget.profile && widget.profile != null) {
       _profile = widget.profile!;
     }
+  }
+
+  void _activityChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _activity?.removeListener(_activityChanged);
+    _activity?.dispose();
+    super.dispose();
+  }
+
+  void _openNotifications() {
+    final activity = _activity;
+    if (activity == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudentNotificationsPage(activity: activity),
+      ),
+    );
   }
 
   Future<void> _changeName(String name) async {
@@ -138,9 +187,25 @@ class StudentShellState extends State<StudentShell> {
           onNameChanged: _changeName,
           profile: _profile,
           onProfileChanged: _changeProfile,
+          onAvatarChanged: widget.onAvatarChanged == null
+              ? null
+              : _changeAvatar,
+          avatarPicker: widget.avatarPicker,
         ),
       ),
     );
+  }
+
+  Future<String?> _changeAvatar(StudentAvatarPhoto? photo) async {
+    final url = await widget.onAvatarChanged!(photo);
+    if (!mounted) throw StateError('Profile page closed.');
+    setState(
+      () => _profile = _profile.copyWith(
+        avatarUrl: url,
+        clearAvatar: url == null,
+      ),
+    );
+    return url;
   }
 
   @override
@@ -190,7 +255,12 @@ class StudentShellState extends State<StudentShell> {
                       : null;
                   return DashboardPage(
                     username: _displayName,
+                    avatarUrl: _profile.avatarUrl,
                     onOpenSettings: _openSettings,
+                    onOpenNotifications: _activity == null
+                        ? null
+                        : _openNotifications,
+                    unreadNotifications: _activity?.unreadNotifications ?? 0,
                     onOpenMap: widget.onOpenMap == null
                         ? null
                         : () => widget.onOpenMap!(context),
@@ -257,6 +327,7 @@ class StudentShellState extends State<StudentShell> {
                       studentGroup: widget.chatViewModel,
                       adminGroup: widget.adminChatViewModel!,
                       session: widget.chatSession,
+                      activity: _activity,
                       active: _index == 2,
                     ),
               (widget.rankingConnected ?? widget.dataConnected)
@@ -267,6 +338,7 @@ class StudentShellState extends State<StudentShell> {
         ),
         bottomNavigationBar: StudentBottomNavigation(
           selectedIndex: _index,
+          unreadChats: _activity?.unreadChats ?? 0,
           onSelected: _navigate,
           labels: [
             s.t('home'),

@@ -88,6 +88,7 @@ ReportUiModel reportForStudent(IncidentReportModel record) => ReportUiModel(
   updates: record.updates
       .map(
         (update) => ReportUpdate(
+          id: update.id,
           at: update.createdAt,
           status: _status(update.status),
           note: update.note,

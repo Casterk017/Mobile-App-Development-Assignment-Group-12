@@ -7,6 +7,7 @@ import '../../../app/locale_controller.dart';
 import '../models/report_draft.dart';
 import '../widgets/report_submission_receipt.dart';
 import '../widgets/report_evidence_editor.dart';
+import '../widgets/report_review_photos.dart';
 import '../widgets/report_location_banner.dart';
 import '../widgets/report_form_field_row.dart';
 import '../view_models/report_submission_view_model.dart';
@@ -181,6 +182,8 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
               Text(s.reportCategory(draft.categoryKey)),
               const SizedBox(height: 8),
               Text('${s.t('reportPhotos')}: ${draft.photos.length}'),
+              if (draft.photos.isNotEmpty)
+                ReportReviewPhotos(photos: draft.photos),
               const SizedBox(height: 8),
               Text(
                 s.t(

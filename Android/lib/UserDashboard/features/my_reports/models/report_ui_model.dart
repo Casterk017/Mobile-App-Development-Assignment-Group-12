@@ -35,10 +35,12 @@ enum SubmissionState { submitted, failed, draft }
 
 class ReportUpdate {
   const ReportUpdate({
+    this.id,
     required this.at,
     required this.status,
     required this.note,
   });
+  final String? id;
   final DateTime at;
   final ReportStatus status;
   final String note;

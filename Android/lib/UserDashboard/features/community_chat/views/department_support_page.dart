@@ -7,7 +7,12 @@ import '../widgets/chat_department_icon.dart';
 
 /// Choosing a destination does not open a thread until its row is tapped.
 class DepartmentSupportPage extends StatelessWidget {
-  const DepartmentSupportPage({super.key, required this.onOpenDepartment});
+  const DepartmentSupportPage({
+    super.key,
+    required this.onOpenDepartment,
+    this.unreadCounts = const {},
+  });
+  final Map<String, int> unreadCounts;
   final ValueChanged<SupportDepartment> onOpenDepartment;
   @override
   Widget build(BuildContext context) {
@@ -18,6 +23,7 @@ class DepartmentSupportPage extends StatelessWidget {
           ChatDestinationTile(
             key: ValueKey('support-department-${department.name}'),
             title: s.t(department.labelKey),
+            unreadCount: unreadCounts[department.name] ?? 0,
             subtitle: s.t('chatDepartment${department.name}'),
             icon: department.chatIcon,
             onTap: () => onOpenDepartment(department),

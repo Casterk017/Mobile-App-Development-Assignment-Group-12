@@ -1,17 +1,23 @@
 import 'dart:math' as math;
 
+import '../../notifications/widgets/unread_badge.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
 import '../../../app/app_theme.dart';
 import '../widgets/campus_map_frame.dart';
 import 'safety_help.dart';
+import '../../profile/widgets/student_profile_avatar.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
     required this.username,
     this.onOpenSettings,
+    this.onOpenNotifications,
+    this.unreadNotifications = 0,
+    this.avatarUrl,
     this.onOpenMap,
     this.recentReport,
     this.helpContacts = const [],
@@ -19,6 +25,9 @@ class DashboardPage extends StatefulWidget {
     this.mapBuilder,
   }) : assert(map == null || mapBuilder == null);
   final String username;
+  final VoidCallback? onOpenNotifications;
+  final int unreadNotifications;
+  final String? avatarUrl;
   final Widget? recentReport;
   final List<CampusHelpContact> helpContacts;
   final VoidCallback? onOpenSettings, onOpenMap;
@@ -42,14 +51,6 @@ class _DashboardPageState extends State<DashboardPage> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final initials = widget.username
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => String.fromCharCode(word.runes.first))
-        .join()
-        .toUpperCase();
     final emergencyFill = dark
         ? const Color(0xFF342320)
         : const Color(0xFFFFF1F0);
@@ -68,6 +69,28 @@ class _DashboardPageState extends State<DashboardPage> {
               Row(
                 children: [
                   const Expanded(child: CampusBrand()),
+                  if (widget.onOpenNotifications != null) ...[
+                    IconButton.outlined(
+                      key: const ValueKey('student-notifications'),
+                      onPressed: widget.onOpenNotifications,
+                      style: IconButton.styleFrom(
+                        side: BorderSide(color: colors.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      tooltip:
+                          '${s.t("notifications")} (${widget.unreadNotifications})',
+                      icon: UnreadBadge(
+                        count: widget.unreadNotifications,
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   IconButton.outlined(
                     key: const ValueKey('student-settings'),
                     onPressed: widget.onOpenSettings,
@@ -88,16 +111,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 width: double.infinity,
                 child: Row(
                   children: [
-                    CircleAvatar(
+                    StudentProfileAvatar(
+                      key: const ValueKey('home-avatar'),
+                      name: widget.username,
+                      url: widget.avatarUrl,
                       radius: 21,
-                      backgroundColor: colors.secondaryContainer,
-                      foregroundColor: colors.onSecondaryContainer,
-                      child: Text(
-                        initials.isEmpty ? '?' : initials,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../notifications/widgets/unread_badge.dart';
+
 class ChatDestinationTile extends StatelessWidget {
   const ChatDestinationTile({
     super.key,
@@ -7,8 +9,10 @@ class ChatDestinationTile extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.subtitle,
+    this.unreadCount = 0,
   });
   final String title;
+  final int unreadCount;
   final String? subtitle;
   final IconData icon;
   final VoidCallback onTap;
@@ -72,6 +76,7 @@ class ChatDestinationTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (unreadCount > 0) UnreadBadge(count: unreadCount),
                 const SizedBox(width: 8),
                 Icon(
                   Icons.chevron_right,

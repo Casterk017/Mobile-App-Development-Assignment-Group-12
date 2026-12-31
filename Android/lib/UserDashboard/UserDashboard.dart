@@ -3,12 +3,16 @@
 
 import 'dart:async';
 
+import 'features/notifications/data/student_activity_gateway.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'features/profile/data/student_profile_gateway.dart';
+import 'features/profile/data/student_avatar_gateway.dart';
+import 'features/profile/models/student_avatar_photo.dart';
 import 'features/dashboard/widgets/campus_map_launcher.dart';
 import '../Map/features/campus_map/campus_map_entry.dart';
 import '../Map/features/campus_map/navigation/map_external_bridges.dart';
@@ -77,7 +81,10 @@ Future<void> main() async {
       reportsGateway: SupabaseStudentReportsGateway(),
       leaderboardGateway: SupabaseStudentLeaderboardGateway(),
       chatGateway: SupabaseStudentChatGateway(),
+      activityGateway: SupabaseStudentActivityGateway(),
       profileGateway: SupabaseStudentProfileGateway(),
+      avatarGateway: SupabaseStudentAvatarGateway(),
+      avatarPicker: DeviceStudentAvatarPicker(),
       recoveryGateway: auth == null ? null : SupabaseStudentRecoveryGateway(),
       campusMapOpener: CampusMapEntry.openMap,
       helpContacts: officialCampusContacts(),
@@ -99,7 +106,10 @@ class MyApp extends StatefulWidget {
     this.reportsGateway,
     this.leaderboardGateway,
     this.chatGateway,
+    this.activityGateway,
     this.profileGateway,
+    this.avatarGateway,
+    this.avatarPicker,
     this.accountPreferences,
     this.campusMapOpener,
     this.submissionGateway,
@@ -117,7 +127,10 @@ class MyApp extends StatefulWidget {
   final StudentReportsGateway? reportsGateway;
   final StudentLeaderboardGateway? leaderboardGateway;
   final StudentChatGateway? chatGateway;
+  final StudentActivityGateway? activityGateway;
   final StudentProfileGateway? profileGateway;
+  final StudentAvatarGateway? avatarGateway;
+  final StudentAvatarPicker? avatarPicker;
   final StudentReportSubmissionGateway? submissionGateway;
   final ReportMediaPicker? reportMediaPicker;
   final StudentAttachmentGateway? attachmentGateway;
@@ -143,6 +156,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
   bool _previewing = false;
   int _profileRevision = 0;
+  int? _avatarOperation;
   StudentAuthController? _auth;
   StudentRecoveryController? _recovery;
   _AccountUi? _accountUi;
@@ -220,6 +234,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         : _auth!.profile;
     if (account?.id != _accountUi?.id) {
       ++_profileRevision;
+      _avatarOperation = null;
       _accountUi?.dispose();
       _accountUi = account == null
           ? null
@@ -257,6 +272,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               displayName: account.displayName,
               studentId: account.id,
               email: account.email,
+              avatarUrl: account.avatarUrl,
             );
       _displayName = _profile.displayName;
       if (account != null) unawaited(_restoreAccountPreferences(account.id));
@@ -290,6 +306,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           displayName: _profile.displayName,
           studentId: id,
           email: _profile.email,
+          avatarUrl: _profile.avatarUrl,
           phone: local.phone,
           programme: local.programme,
         );
@@ -315,10 +332,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (profile.studentId != _profile.studentId) {
       throw StateError('Profile identity changed.');
     }
+    if (_avatarOperation != null) throw StateError('Photo update in progress.');
     final revision = ++_profileRevision;
     bool active() =>
         mounted && _accountUi == account && _profileRevision == revision;
-    var saved = profile;
+    var saved = profile.copyWith(
+      avatarUrl: _profile.avatarUrl,
+      clearAvatar: _profile.avatarUrl == null,
+    );
     if (account != null) {
       final gateway = widget.profileGateway;
       if (gateway == null) {
@@ -330,7 +351,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         if (record.id != account.id || record.email != _profile.email) {
           throw StateError('Unexpected profile identity.');
         }
-        saved = profile.copyWith(displayName: record.displayName);
+        saved = saved.copyWith(displayName: record.displayName);
         // The confirmed account name stays authoritative even if local storage fails.
         setState(() {
           _profile = _profile.copyWith(displayName: record.displayName);
@@ -351,6 +372,56 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _profile = saved;
       _displayName = saved.displayName;
     });
+  }
+
+  Future<String?> Function(StudentAvatarPhoto?)? _avatarCallbackFor(
+    _AccountUi? account,
+  ) {
+    if (account == null || widget.avatarGateway == null) return null;
+    return (photo) {
+      if (_accountUi != account) throw StateError('Avatar account changed.');
+      return _saveAvatar(photo);
+    };
+  }
+
+  Future<String?> _saveAvatar(StudentAvatarPhoto? photo) async {
+    final account = _accountUi;
+    final gateway = widget.avatarGateway;
+    if (account == null || gateway == null || _avatarOperation != null) {
+      throw const StudentAvatarProblem('avatarConnectionRequired');
+    }
+    final revision = ++_profileRevision;
+    _avatarOperation = revision;
+    bool active() =>
+        mounted && _accountUi == account && _profileRevision == revision;
+    try {
+      final record = photo == null
+          ? await gateway.remove(account.id)
+          : await gateway.upload(account.id, photo);
+      if (!active()) throw StateError('Avatar session ended.');
+      if (record.id != account.id || record.email != _profile.email) {
+        throw StateError('Unexpected avatar account.');
+      }
+      final url = record.avatarUrl;
+      final uri = Uri.tryParse(url ?? '');
+      if (photo != null &&
+          (uri == null ||
+              !uri.hasAuthority ||
+              (uri.scheme != 'https' && uri.scheme != 'http'))) {
+        throw const StudentAvatarProblem('avatarSaveError');
+      }
+      if (photo == null && url != null)
+        throw const StudentAvatarProblem('avatarSaveError');
+      setState(
+        () => _profile = _profile.copyWith(
+          avatarUrl: url,
+          clearAvatar: url == null,
+        ),
+      );
+      return url;
+    } finally {
+      if (_avatarOperation == revision) _avatarOperation = null;
+    }
   }
 
   Future<void> _openReport([MapReportLocation? location]) async {
@@ -632,6 +703,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               reportsConnected:
                   _accountUi == null || widget.reportsGateway != null,
               chatSession: _accountUi?.chatSession,
+              activityGateway: _accountUi == null
+                  ? null
+                  : widget.activityGateway,
+              activityPreferences:
+                  _accountUi == null || widget.activityGateway == null
+                  ? null
+                  : _preferencesFor(_accountUi!.id),
               rankingConnected:
                   _accountUi == null || widget.leaderboardGateway != null,
               onOpenMap: _accountUi == null ? null : widget.campusMapOpener,
@@ -655,6 +733,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               onNameChanged: _saveName,
               onSignOut: _accountUi == null ? _closePreview : _auth!.signOut,
               profile: _profile,
+              avatarPicker: widget.avatarPicker,
+              onAvatarChanged: _avatarCallbackFor(_accountUi),
               onProfileChanged: _saveProfile,
               localeController: _locale,
               themeController: _appearance,

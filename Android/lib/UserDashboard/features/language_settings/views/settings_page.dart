@@ -1,3 +1,6 @@
+import '../../profile/data/student_avatar_gateway.dart';
+import '../../profile/models/student_avatar_photo.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
@@ -6,6 +9,7 @@ import '../../../app/theme_controller.dart';
 import 'language_settings_page.dart';
 import '../../profile/models/student_profile_ui_model.dart';
 import '../../profile/views/edit_profile_page.dart';
+import '../../profile/widgets/student_profile_avatar.dart';
 import '../../dashboard/views/safety_help.dart';
 
 class StudentSettingsPage extends StatefulWidget {
@@ -19,10 +23,14 @@ class StudentSettingsPage extends StatefulWidget {
     this.onNameChanged,
     this.profile,
     this.onProfileChanged,
+    this.onAvatarChanged,
+    this.avatarPicker,
   });
   final String username;
   final StudentProfileUiModel? profile;
   final Future<void> Function(StudentProfileUiModel)? onProfileChanged;
+  final Future<String?> Function(StudentAvatarPhoto?)? onAvatarChanged;
+  final StudentAvatarPicker? avatarPicker;
   final ThemeController? themeController;
   final List<CampusHelpContact> helpContacts;
   final LocaleController localeController;
@@ -61,6 +69,10 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
       MaterialPageRoute(
         builder: (_) => EditProfilePage(
           profile: _profile.copyWith(displayName: _displayName),
+          avatarPicker: widget.avatarPicker,
+          onAvatarChanged: widget.onAvatarChanged == null
+              ? null
+              : _changeAvatar,
           onSave: (profile) async {
             if (widget.onProfileChanged != null) {
               await widget.onProfileChanged!(profile);
@@ -180,19 +192,23 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
     );
   }
 
+  Future<String?> _changeAvatar(StudentAvatarPhoto? photo) async {
+    final url = await widget.onAvatarChanged!(photo);
+    if (!mounted) throw StateError('Profile page closed.');
+    setState(
+      () => _profile = _profile.copyWith(
+        avatarUrl: url,
+        clearAvatar: url == null,
+      ),
+    );
+    return url;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final initials = _displayName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => String.fromCharCode(word.runes.first))
-        .join()
-        .toUpperCase();
     Widget setting({
       Key? key,
       required IconData icon,
@@ -226,15 +242,11 @@ class _StudentSettingsPageState extends State<StudentSettingsPage> {
                 key: const ValueKey('settings-profile-panel'),
                 child: Row(
                   children: [
-                    CircleAvatar(
+                    StudentProfileAvatar(
+                      key: const ValueKey('settings-avatar'),
+                      name: _displayName,
+                      url: _profile.avatarUrl,
                       radius: 24,
-                      backgroundColor: CampusColors.mintSoft,
-                      child: Text(
-                        initials,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: CampusColors.primary,
-                        ),
-                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

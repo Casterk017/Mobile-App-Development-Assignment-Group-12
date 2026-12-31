@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../notifications/view_models/student_activity_controller.dart';
+import '../../notifications/data/student_activity_gateway.dart';
+
 import '../../../app/locale_controller.dart';
 import '../models/chat_message_ui_model.dart';
 import '../view_models/community_chat_view_model.dart';
@@ -16,9 +19,11 @@ class CommunityChatRoomsPage extends StatefulWidget {
     required this.studentGroup,
     required this.adminGroup,
     this.session,
+    this.activity,
     this.active = true,
   }) : assert(!identical(studentGroup, adminGroup));
   final bool active;
+  final StudentActivityController? activity;
   final StudentChatSession? session;
   final CommunityChatViewModel studentGroup, adminGroup;
   @override
@@ -48,6 +53,32 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
     final id =
         department?.name ?? (previewSupport ? 'preview-support' : 'community');
     final draft = _drafts[id] ?? TextEditingValue.empty;
+    // Read state belongs to the actual conversation, never the chat directory.
+    var trackingRead = false;
+    void trackRead() {
+      final ready = !vm.loading && !vm.hasError;
+      if (ready) {
+        trackingRead = true;
+        final incoming = vm.messages.where(
+          (m) => m.senderId != vm.currentStudentId,
+        );
+        final latest = incoming.isEmpty ? null : incoming.last;
+        // Only advance through messages actually loaded into this conversation.
+        widget.activity?.openRoom(
+          id,
+          readDisplayedOnly: true,
+          displayedThrough: latest == null
+              ? null
+              : MessagePosition(latest.sentAt, latest.id),
+        );
+      } else if (!ready && trackingRead) {
+        trackingRead = false;
+        widget.activity?.closeRoom();
+      }
+    }
+
+    vm.addListener(trackRead);
+    trackRead();
     try {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -76,6 +107,8 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
         ),
       );
     } finally {
+      vm.removeListener(trackRead);
+      widget.activity?.closeRoom();
       if (mounted) _opening = false;
     }
   }
@@ -93,9 +126,21 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
           children: [
             Text(s.t('chat'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 18),
+            if (widget.activity?.hasError ?? false)
+              ListTile(
+                leading: const Icon(Icons.cloud_off_outlined),
+                title: Text(s.t('unreadSyncError')),
+                trailing: TextButton(
+                  onPressed: widget.activity!.reload,
+                  child: Text(s.t('retry')),
+                ),
+              ),
+            if (widget.activity?.storageError ?? false)
+              Text(s.t('activityStorageError')),
             ChatDestinationTile(
               key: const ValueKey('student-group-tab'),
               title: s.t('designCampusCommunity'),
+              unreadCount: widget.activity?.unreadFor('community') ?? 0,
               icon: Icons.groups_outlined,
               onTap: () => _open(),
             ),
@@ -107,6 +152,10 @@ class _CommunityChatRoomsPageState extends State<CommunityChatRoomsPage> {
             const SizedBox(height: 12),
             if (widget.session != null)
               DepartmentSupportPage(
+                unreadCounts: {
+                  for (final d in SupportDepartment.values)
+                    d.name: widget.activity?.unreadFor(d.name) ?? 0,
+                },
                 onOpenDepartment: (department) => _open(department: department),
               )
             else

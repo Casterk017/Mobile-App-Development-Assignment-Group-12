@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../features/notifications/widgets/unread_badge.dart';
+
 /// Keeps destinations stationary while one shared selection moves between them.
 class StudentBottomNavigation extends StatelessWidget {
   const StudentBottomNavigation({
@@ -7,9 +9,11 @@ class StudentBottomNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.labels,
+    this.unreadChats = 0,
   });
 
   final int selectedIndex;
+  final int unreadChats;
   final ValueChanged<int> onSelected;
   final List<String> labels;
 
@@ -76,7 +80,9 @@ class StudentBottomNavigation extends StatelessWidget {
                             : colors.onSurfaceVariant;
                         return Expanded(
                           child: Semantics(
-                            label: labels[index],
+                            label: index == 2 && unreadChats > 0
+                                ? '${labels[index]} ($unreadChats)'
+                                : labels[index],
                             button: true,
                             selected: selected,
                             child: Tooltip(
@@ -96,10 +102,18 @@ class StudentBottomNavigation extends StatelessWidget {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        Icon(
-                                          _icons[index],
-                                          size: 20,
-                                          color: color,
+                                        UnreadBadge(
+                                          key: index == 2
+                                              ? const ValueKey(
+                                                  'chat-unread-badge',
+                                                )
+                                              : null,
+                                          count: index == 2 ? unreadChats : 0,
+                                          child: Icon(
+                                            _icons[index],
+                                            size: 20,
+                                            color: color,
+                                          ),
                                         ),
                                         if (!largeText || selected) ...[
                                           const SizedBox(height: 4),
