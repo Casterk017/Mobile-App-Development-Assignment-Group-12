@@ -235,11 +235,13 @@ class _CampusMapViewState extends State<CampusMapView> {
         previewArea = CampusPreviewCamera(
           bounds: bounds,
           viewport: Size(size.maxWidth, size.maxHeight),
+          pins: widget.pins.map((pin) => LatLng(pin.lat, pin.lng)).toList(),
         );
         final resized =
             _previewArea != null &&
             (_previewArea!.viewport != previewArea.viewport ||
-                _previewArea!.bounds != bounds);
+                _previewArea!.bounds != bounds ||
+                _previewArea!.initialPosition != previewArea.initialPosition);
         _previewArea = previewArea;
         if (resized) {
           WidgetsBinding.instance.addPostFrameCallback((_) {

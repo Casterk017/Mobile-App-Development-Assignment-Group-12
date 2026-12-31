@@ -90,6 +90,25 @@ class CampusStrings {
   }
 
   static const Map<String, List<String>> translations = {
+    'authStudentSignInCaption': [
+      'Sign in to your student account.',
+      'Log masuk ke akaun pelajar anda.',
+      '登录您的学生账户。',
+    ],
+    'authStudentEmail': ['Student email', 'E-mel pelajar', '学生邮箱'],
+    'authJoinCaption': [
+      'Join CampusSafe.',
+      'Sertai CampusSafe.',
+      '加入 CampusSafe。',
+    ],
+    'authFullName': ['Full name', 'Nama penuh', '姓名'],
+    'authFullNameHint': ['Your full name', 'Nama penuh anda', '您的姓名'],
+    'authCommunityAlias': ['Community alias', 'Nama samaran komuniti', '社区昵称'],
+    'authAliasPlaceholder': [
+      'Choose a display alias',
+      'Pilih nama samaran',
+      '选择显示昵称',
+    ],
     'notifications': ['Notifications', 'Pemberitahuan', '通知'],
     'noNewNotifications': [
       'No new notifications',
@@ -115,7 +134,7 @@ class CampusStrings {
     "homeMapInstruction": [
       "Tap a red pin to report",
       "Ketik pin merah untuk melapor",
-      "??????????",
+      "点击红色图钉提交报告",
     ],
     "homeEmergencyContacts": [
       "View emergency contacts",
@@ -1340,6 +1359,41 @@ class CampusStrings {
       'Emergency help',
       'Bantuan kecemasan',
       '\u7d27\u6025\u6c42\u52a9',
+    ],
+    "helpEmergencyTypes": [
+      "Police, ambulance or fire",
+      "Polis, ambulans atau bomba",
+      "\u8b66\u5bdf\u3001\u6025\u6551\u6216\u6d88\u9632",
+    ],
+    "helpOfficeContacts": [
+      "UTS office contacts",
+      "Hubungi pejabat UTS",
+      "UTS \u529e\u516c\u5ba4\u8054\u7cfb\u65b9\u5f0f",
+    ],
+    "helpSecurityOffice": [
+      "Maintenance & Security",
+      "Penyelenggaraan & Keselamatan",
+      "\u7ef4\u62a4\u4e0e\u5b89\u5168",
+    ],
+    "helpSafetyOffice": [
+      "Safety, Health & Environment",
+      "Keselamatan, Kesihatan & Alam Sekitar",
+      "\u5b89\u5168\u3001\u5065\u5eb7\u4e0e\u73af\u5883",
+    ],
+    "helpDangerHeading": [
+      "If you are in danger",
+      "Jika anda dalam bahaya",
+      "\u5982\u679c\u60a8\u9047\u5230\u5371\u9669",
+    ],
+    "helpSafetySentence": [
+      "Move to safety if possible. Call 999, give your exact location, and follow the operator\u2019s instructions.",
+      "Pergi ke tempat selamat jika boleh. Hubungi 999, berikan lokasi tepat anda dan ikut arahan operator.",
+      "\u5728\u53ef\u884c\u65f6\u8f6c\u79fb\u5230\u5b89\u5168\u5730\u70b9\u3002\u62e8\u6253 999\uff0c\u544a\u77e5\u60a8\u7684\u786e\u5207\u4f4d\u7f6e\uff0c\u5e76\u9075\u5faa\u63a5\u7ebf\u5458\u7684\u6307\u793a\u3002",
+    ],
+    "helpReportWhenSafe": [
+      "Report in CampusSafe once you are safe.",
+      "Buat laporan di CampusSafe selepas anda selamat.",
+      "\u786e\u4fdd\u5b89\u5168\u540e\u518d\u4f7f\u7528 CampusSafe \u63d0\u4ea4\u62a5\u544a\u3002",
     ],
     'helpBody': [
       'In immediate danger, move to a safer place if you can and contact local emergency services. CampusSafe chat and incident reports are not emergency response channels.',

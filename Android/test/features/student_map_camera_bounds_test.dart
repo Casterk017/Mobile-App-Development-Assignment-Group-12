@@ -28,7 +28,7 @@ class RecordingMapCamera implements GoogleMapController {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
-// Independently measure the visible rectangle in projected map pixels.
+// Independently measure visibility in Google's projected map pixels.
 Offset project(LatLng location, double zoom) {
   final world = 256 * math.pow(2, zoom);
   final latitude = location.latitude * math.pi / 180;
@@ -38,47 +38,48 @@ Offset project(LatLng location, double zoom) {
   );
 }
 
-void expectInsideCampus(CameraPosition position, Size viewport) {
-  final center = project(position.target, position.zoom);
-  final nw = project(
-    LatLng(
-      UtsCampusConfig.northEast.latitude,
-      UtsCampusConfig.southWest.longitude,
-    ),
-    position.zoom,
-  );
-  final se = project(
-    LatLng(
+void expectCampusCentered(CameraPosition position, Size viewport) {
+  expect(
+    position.target.latitude,
+    inInclusiveRange(
       UtsCampusConfig.southWest.latitude,
+      UtsCampusConfig.northEast.latitude,
+    ),
+  );
+  expect(
+    position.target.longitude,
+    inInclusiveRange(
+      UtsCampusConfig.southWest.longitude,
       UtsCampusConfig.northEast.longitude,
     ),
-    position.zoom,
   );
-  const rounding = .00001;
-  expect(
-    center.dx - viewport.width / 2,
-    greaterThanOrEqualTo(nw.dx - rounding),
-  );
-  expect(center.dx + viewport.width / 2, lessThanOrEqualTo(se.dx + rounding));
-  expect(
-    center.dy - viewport.height / 2,
-    greaterThanOrEqualTo(nw.dy - rounding),
-  );
-  expect(center.dy + viewport.height / 2, lessThanOrEqualTo(se.dy + rounding));
+}
+
+void expectVisible(CameraPosition position, Size viewport, LatLng point) {
+  final center = project(position.target, position.zoom);
+  final screen =
+      project(point, position.zoom) -
+      center +
+      Offset(viewport.width / 2, viewport.height / 2);
+  expect(screen.dx, inInclusiveRange(36.0, viewport.width - 36));
+  expect(screen.dy, inInclusiveRange(80.0, viewport.height - 80));
 }
 
 void main() {
   for (final viewport in [
     const Size(280, 260),
     const Size(350, 340),
+    const Size(390, 520),
     const Size(1060, 340),
   ]) {
-    test('preview visible edges stay inside campus at $viewport', () {
+    test('overview fits campus and keeps camera centred at $viewport', () {
       final area = CampusPreviewCamera(
         bounds: UtsCampusConfig.bounds,
         viewport: viewport,
       );
-      expectInsideCampus(area.initialPosition, viewport);
+      expectCampusCentered(area.initialPosition, viewport);
+      expectVisible(area.initialPosition, viewport, UtsCampusConfig.southWest);
+      expectVisible(area.initialPosition, viewport, UtsCampusConfig.northEast);
       final targets = [
         UtsCampusConfig.center,
         const LatLng(2.32, 111.82),
@@ -91,7 +92,7 @@ void main() {
           final safe = area.constrain(
             CameraPosition(target: target, zoom: zoom, bearing: 40, tilt: 30),
           );
-          expectInsideCampus(safe, viewport);
+          expectCampusCentered(safe, viewport);
           expect(
             safe.zoom,
             inInclusiveRange(area.minimumZoom, UtsCampusConfig.maxZoom),
@@ -102,6 +103,30 @@ void main() {
       }
     });
   }
+
+  test('opening overview includes every pin with space for marker heads and controls', () {
+    const pins = [
+      LatLng(2.3399, 111.8412),
+      LatLng(2.3429, 111.8508),
+      LatLng(2.3415, 111.8460),
+    ];
+    for (final viewport in [
+      const Size(320, 500),
+      const Size(390, 560),
+      const Size(900, 360),
+    ]) {
+      final area = CampusPreviewCamera(
+        bounds: UtsCampusConfig.bounds,
+        viewport: viewport,
+        pins: pins,
+      );
+      for (final pin in pins) {
+        expectVisible(area.initialPosition, viewport, pin);
+      }
+      expect(area.constrain(area.initialPosition), area.initialPosition);
+      expect(area.minimumZoom, lessThan(16.5));
+    }
+  });
 
   testWidgets('preview constrains native moves, zooms and resized viewports', (
     tester,

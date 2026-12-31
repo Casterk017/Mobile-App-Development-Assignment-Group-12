@@ -712,7 +712,7 @@ void main() {
       find.text('Verified campus contact details have not been supplied yet.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byKey(const ValueKey('close-emergency-help')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav-reports')));
     await tester.pumpAndSettle();
@@ -1118,17 +1118,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Injected map'),
-        150,
-        scrollable: find
-            .byWidgetPredicate(
-              (widget) =>
-                  widget is Scrollable &&
-                  widget.axisDirection == AxisDirection.down,
-            )
-            .first,
-      );
+      await tester.ensureVisible(find.text('Injected map'));
       expect(find.text('Injected map'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('campus-map-placeholder')),

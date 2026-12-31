@@ -25,6 +25,7 @@ import 'package:mobile_app_development_assignment_group_12/UserDashboard/feature
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/report_submission/view_models/report_submission_view_model.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/views/report_details_page.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/dashboard/views/safety_help.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/dashboard/views/dashboard_page.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/dashboard/data/campus_contacts.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/data/models.dart';
 import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/presentation/pin_details_sheet.dart';
@@ -125,6 +126,138 @@ void main() {
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
+  for (final language in ['en', 'ms', 'zh']) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'Emergency sheet supports enlarged $language text in $brightness',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final dialer = Dialer();
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: campusTheme(brightness: brightness),
+              locale: Locale(language),
+              supportedLocales: LocaleController.supportedLocales,
+              localizationsDelegates: const [
+                CampusStrings.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showSafetyHelp(
+                      context,
+                      contacts: officialCampusContacts(dialer: dialer),
+                    ),
+                    child: const Text('Help'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Help'));
+          await tester.pumpAndSettle();
+          expect(find.text('Number pending'), findsNothing);
+          expect(
+            find.byKey(const ValueKey('emergency-safety-guidance')),
+            findsOneWidget,
+          );
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('emergency-open-dialer')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('emergency-open-dialer')));
+          await tester.pumpAndSettle();
+          expect(dialer.called, isEmpty);
+          expect(
+            find.byKey(const ValueKey('confirm-open-dialer')),
+            findsOneWidget,
+          );
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('emergency-safety-guidance')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('close-emergency-help')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('emergency-help-scroll')),
+            findsNothing,
+          );
+          expect(dialer.called, isEmpty);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+  for (final brightness in Brightness.values) {
+    testWidgets('Home actions and map stay reachable in $brightness', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var notifications = 0;
+      var settings = 0;
+      var mapOpens = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: campusTheme(brightness: brightness),
+          localizationsDelegates: const [
+            CampusStrings.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: DashboardPage(
+              username: 'Edmund Chai En Yun',
+              onOpenNotifications: () => notifications++,
+              unreadNotifications: 2,
+              onOpenSettings: () => settings++,
+              onOpenMap: () => mapOpens++,
+              map: const ColoredBox(color: Color(0xFFCEDDD3)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Edmund Chai En Yun'), findsOneWidget);
+      final canvas = tester.getRect(
+        find.byKey(const ValueKey('home-map-canvas')),
+      );
+      final emergency = tester.getRect(find.byKey(const ValueKey('get-help')));
+      expect(canvas.height, greaterThan(450));
+      final header = tester.getRect(
+        find.byKey(const ValueKey('home-gradient-header')),
+      );
+      expect(header.bottom - canvas.top, closeTo(26, .01));
+      expect(canvas.bottom, lessThanOrEqualTo(emergency.top));
+      expect(emergency.bottom, lessThanOrEqualTo(844));
+      await press(tester, 'student-notifications');
+      await press(tester, 'student-settings');
+      await press(tester, 'open-campus-map');
+      expect([notifications, settings, mapOpens], [1, 1, 1]);
+      await press(tester, 'get-help');
+      expect(
+        find.text(
+          'Verified campus contact details have not been supplied yet.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets(
     'approved screens retain map callback, tab state and dark appearance',
     (tester) async {
@@ -150,15 +283,15 @@ void main() {
         tester
             .getSize(find.byKey(const ValueKey('campus-map-interactive')))
             .height,
-        greaterThan(200),
+        greaterThan(400),
       );
       expect(
         tester.widget(find.byKey(const ValueKey('dashboard-welcome-panel'))),
-        isA<SizedBox>(),
+        isA<Row>(),
       );
       expect(
         find.descendant(
-          of: find.byType(CampusBrand),
+          of: find.byKey(const ValueKey('home-brand-row')),
           matching: find.byIcon(Icons.verified_user_outlined),
         ),
         findsOneWidget,
@@ -174,7 +307,18 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('get-help'))).height,
         lessThan(85),
       );
-      expect(find.text('View emergency contacts'), findsOneWidget);
+      expect(find.text('View emergency contacts'), findsNothing);
+      expect(find.text('Latest report'), findsNothing);
+      expect(find.text('Campus map'), findsNothing);
+      expect(find.text('Emergency help'), findsOneWidget);
+      final guide = tester.getRect(
+        find.byKey(const ValueKey('map-report-guide')),
+      );
+      final expand = tester.getRect(
+        find.byKey(const ValueKey('open-campus-map')),
+      );
+      expect(guide.overlaps(expand), isFalse);
+      expect(guide.height, lessThan(36));
       await capturePreview(tester, 'approved_home');
       await press(tester, 'open-campus-map');
       expect(fixture.mapOpens, 1);
@@ -194,10 +338,8 @@ void main() {
       await press(tester, 'nav-ranking');
       await capturePreview(tester, 'approved_ranking');
       await press(tester, 'nav-home');
-      await tester.scrollUntilVisible(
+      await tester.ensureVisible(
         find.byKey(const ValueKey('student-settings')),
-        -200,
-        scrollable: find.byType(Scrollable).first,
       );
       await press(tester, 'student-settings');
       await capturePreview(tester, 'approved_settings');
@@ -339,7 +481,7 @@ void main() {
       );
       await press(tester, 'open-contacts-sheet');
       await capturePreview(tester, 'approved_safety_contacts');
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byKey(const ValueKey('close-emergency-help')));
       await tester.pumpAndSettle();
       await open(
         Builder(

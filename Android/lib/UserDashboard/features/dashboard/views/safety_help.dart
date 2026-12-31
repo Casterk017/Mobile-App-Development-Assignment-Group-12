@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/locale_controller.dart';
-import '../../../app/app_theme.dart';
 
 /// Host-supplied contact. Mock entries never open the dialer.
 class CampusHelpContact {
@@ -91,131 +90,347 @@ Future<void> showSafetyHelp(
       } catch (_) {}
     },
   );
-  return showCampusSheet<void>(
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showModalBottomSheet<void>(
     context: context,
-    title: s.t('helpTitle'),
-    child: Column(
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: false,
+    constraints: const BoxConstraints(maxWidth: 640),
+    backgroundColor: theme.colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .88,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 12, bottom: 8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: .35,
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 8, 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.health_and_safety_outlined,
+                      color: theme.colorScheme.error,
+                      size: 30,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        s.t('helpTitle'),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('close-emergency-help'),
+                      tooltip: MaterialLocalizations.of(sheetContext)
+                          .closeButtonTooltip,
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  key: const ValueKey('emergency-help-scroll'),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                  child: _SafetyHelpContent(
+                    contacts: contacts,
+                    contact: contact,
+                    source: source,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SafetyHelpContent extends StatelessWidget {
+  const _SafetyHelpContent({
+    required this.contacts,
+    required this.contact,
+    required this.source,
+  });
+  final List<CampusHelpContact> contacts;
+  final Future<void> Function(CampusHelpContact item) contact;
+  final Widget Function(CampusHelpContact item) source;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = CampusStrings.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final offices = contacts.where((item) => item.number != '999').toList();
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (contacts.isEmpty) ...[
-          Text(s.t('helpBody')),
-          const SizedBox(height: 20),
-          CampusPanel(child: Text(s.t('contactsUnavailable'))),
-        ] else ...[
-          for (final item in contacts.where((c) => c.number == '999'))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Material(
-                key: const ValueKey('immediate-danger-panel'),
-                color: theme.colorScheme.errorContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: theme.colorScheme.error),
-                ),
-                child: InkWell(
-                  onTap: item.onContact == null ? null : () => contact(item),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: theme.colorScheme.error,
-                              size: 30,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.t('designImmediateDanger'),
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          color: theme
-                                              .colorScheme
-                                              .onErrorContainer,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item.nameKey == null
-                                        ? item.name
-                                        : s.t(item.nameKey!),
-                                  ),
-                                ],
+        if (contacts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(s.t('contactsUnavailable')),
+          ),
+        for (final item in contacts.where((item) => item.number == '999'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Material(
+              key: const ValueKey('immediate-danger-panel'),
+              color: colors.errorContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.error),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: item.onContact == null ? null : () => contact(item),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: colors.onErrorContainer,
+                            size: 21,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              s.t('designImmediateDanger'),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: colors.onErrorContainer,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (item.sourceUrl != null) source(item),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          item.details,
-                          style: theme.textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: theme.colorScheme.error,
-                            foregroundColor: theme.colorScheme.onError,
                           ),
-                          onPressed: item.onContact == null
-                              ? null
-                              : () => contact(item),
-                          icon: const Icon(Icons.phone_outlined, size: 20),
-                          label: Text(s.t('openDialer')),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.nameKey == null ? item.name : s.t(item.nameKey!),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.onErrorContainer,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.details,
+                              style: theme.textTheme.displaySmall?.copyWith(
+                                color: colors.onErrorContainer,
+                                fontSize: 52,
+                                height: 1.15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.phone_in_talk_outlined,
+                            size: 34,
+                            color: colors.onErrorContainer,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.t('helpEmergencyTypes'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onErrorContainer,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          if (item.sourceUrl != null)
+                            SizedBox(height: 32, child: source(item)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        key: const ValueKey('emergency-open-dialer'),
+                        onPressed: item.onContact == null
+                            ? null
+                            : () => contact(item),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFD91E27),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.phone_outlined, size: 21),
+                        label: Text(
+                          '${s.t("openDialer")} \u00b7 ${item.details}',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          for (final item in contacts.where((c) => c.number != '999'))
-            Column(
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.support_agent_outlined, size: 22),
-                  title: Text(
-                    item.nameKey == null ? item.name : s.t(item.nameKey!),
-                  ),
-                  subtitle: Text(
-                    item.isMock
-                        ? '${item.details} \u00b7 ${s.t('mockContactLabel')}'
-                        : item.details,
-                  ),
-                  trailing: IconButton(
-                    key: ValueKey('call-campus-${item.number}'),
-                    tooltip: item.isMock
-                        ? s.t('mockContactLabel')
-                        : s.t('openDialer'),
-                    icon: const Icon(Icons.phone_outlined),
-                    onPressed: item.isMock || item.onContact != null
-                        ? () => contact(item)
-                        : null,
-                  ),
-                  onTap: item.isMock || item.onContact != null
-                      ? () => contact(item)
-                      : null,
-                ),
-                const Divider(height: 16),
-              ],
+          ),
+        if (offices.isNotEmpty) ...[
+          Text(
+            s.t('helpOfficeContacts'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
             ),
-          const SizedBox(height: 16),
-          Text(s.t('helpBody'), style: theme.textTheme.bodySmall),
+          ),
+          const SizedBox(height: 6),
+          for (var i = 0; i < offices.length; i++) ...[
+            _office(context, offices[i]),
+            if (i < offices.length - 1)
+              Divider(height: 1, color: colors.outlineVariant),
+          ],
+          const SizedBox(height: 14),
         ],
+        Container(
+          key: const ValueKey('emergency-safety-guidance'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.t('helpDangerHeading'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                s.t('helpSafetySentence'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            s.t('helpReportWhenSafe'),
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+          ),
+        ),
       ],
-    ),
-    footer: FilledButton(
-      onPressed: () => Navigator.pop(context),
-      child: Text(s.t('close')),
-    ),
-  );
+    );
+  }
+
+  Widget _office(BuildContext context, CampusHelpContact item) {
+    final s = CampusStrings.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final titleKey = switch (item.nameKey) {
+      'campusSecurityOffice' => 'helpSecurityOffice',
+      'campusSafetyOffice' => 'helpSafetyOffice',
+      _ => item.nameKey,
+    };
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      minLeadingWidth: 36,
+      horizontalTitleGap: 10,
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Icon(
+          item.nameKey == 'campusSafetyOffice'
+              ? Icons.engineering_outlined
+              : Icons.verified_user_outlined,
+          color: colors.primary,
+          size: 23,
+        ),
+      ),
+      title: Text(
+        titleKey == null ? item.name : s.t(titleKey),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      subtitle: item.isMock
+          ? null
+          : Text(
+              item.details,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontSize: 11),
+            ),
+      trailing: IconButton(
+        key: ValueKey('call-campus-${item.number}'),
+        tooltip: item.isMock
+            ? (titleKey == null ? item.name : s.t(titleKey))
+            : s.t('openDialer'),
+        icon: Icon(
+          Icons.phone_outlined,
+          color: item.isMock ? colors.onSurfaceVariant : colors.primary,
+          size: 23,
+        ),
+        onPressed: item.isMock || item.onContact != null
+            ? () => contact(item)
+            : null,
+      ),
+      onTap: item.isMock || item.onContact != null ? () => contact(item) : null,
+    );
+  }
 }

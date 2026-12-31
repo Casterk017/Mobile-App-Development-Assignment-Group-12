@@ -2,6 +2,7 @@ import '../features/profile/data/student_avatar_gateway.dart';
 import '../features/profile/models/student_avatar_photo.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'student_preferences.dart';
 import '../features/notifications/data/student_activity_gateway.dart';
@@ -19,13 +20,10 @@ import '../features/leaderboard/views/leaderboard_page.dart';
 import '../features/my_reports/view_models/my_reports_view_model.dart';
 import '../features/my_reports/views/my_reports_page.dart';
 import 'locale_controller.dart';
-import 'app_theme.dart';
 import 'theme_controller.dart';
 import 'student_bottom_navigation.dart';
 import '../features/profile/models/student_profile_ui_model.dart';
 import '../features/dashboard/views/safety_help.dart';
-import '../features/my_reports/views/report_details_page.dart';
-import '../features/dashboard/widgets/home_recent_report_card.dart';
 
 /// Reusable authenticated landing surface. No authentication or service setup.
 /// ViewModels and locale controller are host-owned and are never disposed here.
@@ -223,37 +221,29 @@ class StudentShellState extends State<StudentShell> {
         if (!didPop && _index != 0) _navigate(0);
       },
       child: Scaffold(
-        body: SafeArea(
-          top: true,
-          child: IndexedStack(
-            index: _index,
-            children: [
-              ListenableBuilder(
-                listenable: widget.reportsViewModel,
-                builder: (context, _) {
-                  final reports =
-                      widget.reportsViewModel.studentReports.toList()..sort(
-                        (a, b) => (b.latestUpdate?.at ?? b.displayDate)
-                            .compareTo(a.latestUpdate?.at ?? a.displayDate),
-                      );
-                  final vm = widget.reportsViewModel;
-                  final Widget? reportState = vm.loading && !vm.hasData
-                      ? StudentStatePanel(
-                          icon: Icons.description_outlined,
-                          title: s.t('loadReports'),
-                          message: '',
-                          loading: true,
-                        )
-                      : vm.hasError && !vm.hasData
-                      ? StudentStatePanel(
-                          icon: Icons.cloud_off_outlined,
-                          title: s.t('loadError'),
-                          message: s.t('tryAgain'),
-                          action: s.t('retry'),
-                          onAction: vm.refresh,
-                        )
-                      : null;
-                  return DashboardPage(
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness:
+                _index == 0 || Theme.of(context).brightness == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark,
+            statusBarBrightness:
+                _index == 0 || Theme.of(context).brightness == Brightness.dark
+                ? Brightness.dark
+                : Brightness.light,
+          ),
+          child: ColoredBox(
+            color: _index == 0
+                ? DashboardPage.headerStart
+                : Theme.of(context).scaffoldBackgroundColor,
+            child: SafeArea(
+              top: true,
+              bottom: false,
+              child: IndexedStack(
+                index: _index,
+                children: [
+                  DashboardPage(
                     username: _displayName,
                     avatarUrl: _profile.avatarUrl,
                     onOpenSettings: _openSettings,
@@ -265,75 +255,29 @@ class StudentShellState extends State<StudentShell> {
                         ? null
                         : () => widget.onOpenMap!(context),
                     helpContacts: widget.helpContacts,
-                    recentReport:
-                        reportState ??
-                        (reports.isEmpty
-                            ? null
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          s.t('referenceLatestReport'),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                      ),
-                                      TextButton(
-                                        onPressed: () => _navigate(1),
-                                        child: Text(
-                                          s.t('referenceViewReports'),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  HomeRecentReportCard(
-                                    report: reports.first,
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => ReportDetailsPage(
-                                          report: reports.first,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              )),
                     map: widget.map,
                     mapBuilder: widget.mapBuilder,
-                  );
-                },
+                  ),
+                  (widget.reportsConnected ?? widget.dataConnected)
+                      ? MyReportsPage(viewModel: widget.reportsViewModel)
+                      : pending(),
+                  !widget.dataConnected && widget.chatSession == null
+                      ? pending()
+                      : widget.adminChatViewModel == null
+                      ? CommunityChatPage(viewModel: widget.chatViewModel)
+                      : CommunityChatRoomsPage(
+                          studentGroup: widget.chatViewModel,
+                          adminGroup: widget.adminChatViewModel!,
+                          session: widget.chatSession,
+                          activity: _activity,
+                          active: _index == 2,
+                        ),
+                  (widget.rankingConnected ?? widget.dataConnected)
+                      ? LeaderboardPage(viewModel: widget.leaderboardViewModel)
+                      : pending(),
+                ],
               ),
-              (widget.reportsConnected ?? widget.dataConnected)
-                  ? MyReportsPage(viewModel: widget.reportsViewModel)
-                  : pending(),
-              !widget.dataConnected && widget.chatSession == null
-                  ? pending()
-                  : widget.adminChatViewModel == null
-                  ? CommunityChatPage(viewModel: widget.chatViewModel)
-                  : CommunityChatRoomsPage(
-                      studentGroup: widget.chatViewModel,
-                      adminGroup: widget.adminChatViewModel!,
-                      session: widget.chatSession,
-                      activity: _activity,
-                      active: _index == 2,
-                    ),
-              (widget.rankingConnected ?? widget.dataConnected)
-                  ? LeaderboardPage(viewModel: widget.leaderboardViewModel)
-                  : pending(),
-            ],
+            ),
           ),
         ),
         bottomNavigationBar: StudentBottomNavigation(

@@ -148,9 +148,36 @@ void main() {
         );
         await tester.pumpAndSettle();
         await capturePreview(tester, 'auth_sign_in_${dark ? "dark" : "light"}');
+        final loginCard = tester.getRect(
+          find.byKey(const ValueKey('auth-form-card')),
+        );
+        expect(loginCard.center.dy, inInclusiveRange(844 * .45, 844 * .65));
+        expect(loginCard.top, inInclusiveRange(844 * .28, 844 * .33));
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('auth-heading'))).dy,
+          inInclusiveRange(844 * .14, 844 * .19),
+        );
         await tester.pumpWidget(host(signup(), dark: dark));
         await tester.pumpAndSettle();
         await capturePreview(tester, 'auth_sign_up_${dark ? "dark" : "light"}');
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('auth-form-card'))).dy,
+          inInclusiveRange(844 * .19, 844 * .25),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('auth-heading'))).dy,
+          inInclusiveRange(844 * .09, 844 * .14),
+        );
+        expect(
+          tester.getBottomRight(find.byKey(const ValueKey('signup-submit'))).dy,
+          lessThanOrEqualTo(844),
+        );
+        expect(
+          tester
+              .getBottomRight(find.byKey(const ValueKey('signup-sign-in')))
+              .dy,
+          lessThanOrEqualTo(844),
+        );
         expect(tester.takeException(), isNull);
       }
     },

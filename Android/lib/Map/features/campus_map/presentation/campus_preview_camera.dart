@@ -6,13 +6,29 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../config/uts_campus_config.dart';
 
 /// North-up preview camera limits in Web Mercator (Google Maps' map projection).
-/// Insets the allowed camera centres by half the visible viewport, so a centre
-/// inside campus cannot still reveal the surroundings along the frame's edges.
+/// Fits the campus and its pins on opening, with room for markers and controls.
+/// At overview zoom some surrounding imagery is visible; panning remains bounded.
 class CampusPreviewCamera {
-  CampusPreviewCamera({required this.bounds, required this.viewport});
+  CampusPreviewCamera({
+    required this.bounds,
+    required this.viewport,
+    this.pins = const [],
+  });
 
   final LatLngBounds bounds;
   final Size viewport;
+  final List<LatLng> pins;
+
+  static const horizontalPadding = 36.0;
+  static const verticalPadding = 80.0;
+
+  Iterable<LatLng> get _points sync* {
+    yield bounds.southwest;
+    yield bounds.northeast;
+    yield* pins.where(
+      (point) => point.latitude.isFinite && point.longitude.isFinite,
+    );
+  }
 
   static double _x(double longitude) => (longitude + 180) / 360;
   static double _y(double latitude) {
@@ -28,21 +44,26 @@ class CampusPreviewCamera {
     return math.atan((math.exp(value) - math.exp(-value)) / 2) * 180 / math.pi;
   }
 
-  double get _west => _x(bounds.southwest.longitude);
-  double get _east => _x(bounds.northeast.longitude);
-  double get _north => _y(bounds.northeast.latitude);
-  double get _south => _y(bounds.southwest.latitude);
+  double get _west =>
+      _points.map((point) => _x(point.longitude)).reduce(math.min);
+  double get _east =>
+      _points.map((point) => _x(point.longitude)).reduce(math.max);
+  double get _north =>
+      _points.map((point) => _y(point.latitude)).reduce(math.min);
+  double get _south =>
+      _points.map((point) => _y(point.latitude)).reduce(math.max);
 
   double get minimumZoom {
-    // "Cover" the frame with the campus, rather than fitting the whole campus
-    // into the frame with extra surrounding geography. Small slack absorbs
-    // native camera rounding at the minimum zoom.
-    final scale = math.max(
-      viewport.width / (256 * (_east - _west)),
-      viewport.height / (256 * (_south - _north)),
+    // Fit both dimensions rather than enlarging the campus to cover the frame.
+    // The Home-only minimum can be lower than the full-screen map's minimum.
+    final usableWidth = math.max(1.0, viewport.width - 2 * horizontalPadding);
+    final usableHeight = math.max(1.0, viewport.height - 2 * verticalPadding);
+    final scale = math.min(
+      usableWidth / (256 * math.max(1e-12, _east - _west)),
+      usableHeight / (256 * math.max(1e-12, _south - _north)),
     );
-    return (math.log(scale) / math.ln2 + .02)
-        .clamp(UtsCampusConfig.minZoom, UtsCampusConfig.maxZoom)
+    return (math.log(scale) / math.ln2 - .02)
+        .clamp(0.0, UtsCampusConfig.maxZoom)
         .toDouble();
   }
 
