@@ -126,6 +126,58 @@ export async function getOrCreateAdminSuperAdminChannel(
   }
 }
 
+/**
+ * Returns member profile IDs grouped by `channelId` for the given staff channels.
+ */
+export async function getChannelMemberIds(
+  channelIds: string[],
+): Promise<Record<string, string[]>> {
+  try {
+    const uniqueIds = [...new Set(channelIds.map((id) => id.trim()).filter(Boolean))];
+    if (uniqueIds.length === 0) return {};
+
+    const { data, error } = await getSupabaseClient()
+      .from('chat_channel_members')
+      .select('channel_id, profile_id')
+      .in('channel_id', uniqueIds);
+
+    if (error) throw error;
+
+    const result: Record<string, string[]> = {};
+    for (const row of (data ?? []) as Record<string, unknown>[]) {
+      const channelId = String(row.channel_id);
+      (result[channelId] ??= []).push(String(row.profile_id));
+    }
+    return result;
+  } catch (err) {
+    throwMappedDatabaseError(err, 'fetch_channel_members_failed');
+  }
+}
+
+/**
+ * Staff (`admin` / `super_admin`): Opens or creates a `user_admin` support channel
+ * with a specific student under `department` via `get_or_create_student_chat` RPC.
+ */
+export async function getOrCreateStudentChannel(
+  studentId: string,
+  department: AdminDepartment,
+): Promise<ChatChannel> {
+  try {
+    const { data, error } = await getSupabaseClient().rpc(
+      'get_or_create_student_chat',
+      {
+        p_student_id: studentId,
+        p_department: department,
+      },
+    );
+
+    if (error) throw error;
+    return mapChannel(data as Record<string, unknown>);
+  } catch (err) {
+    throwMappedDatabaseError(err, 'open_student_chat_failed');
+  }
+}
+
 export async function getMessages(channelId: string, limit = 100): Promise<ChatMessage[]> {
   try {
     const { data, error } = await getSupabaseClient()

@@ -1,6 +1,6 @@
 # Android Database Module (`Android/lib/Database/`)
 
-Standardized Supabase wrapper services for the Flutter mobile app. UI modules (`UserDashboard/`, `Map/`, `Report/`) should call these wrappers instead of querying Supabase directly.
+Standardized Supabase wrapper services plus an opt-in **SQLite Offline Cache & Pending Report Outbox** (`Android/lib/Database/local/`) for the Flutter mobile app. UI modules (`UserDashboard/`, `Map/`, `Report/`) should call these wrappers instead of querying Supabase directly.
 
 ## 1. Local Setup
 
@@ -48,6 +48,15 @@ final created = await reportService.submitReport(
 
 ### UserDashboard (`@KaiSheng1030`)
 ```dart
+// Profile avatar upload / remove (uploads to `profile-avatars/{userId}/`, <= 5 MB jpg/png/webp)
+final auth = AuthService();
+final updatedProfile = await auth.uploadProfileAvatar(
+  bytes: imageBytes,
+  fileName: 'avatar.jpg',
+  contentType: 'image/jpeg',
+);
+// updatedProfile.avatarUrl holds the public URL; call removeProfileAvatar() to clear.
+
 // Paginated report history (defaults to latest 10, newest first)
 final page = await ReportService().getMyReports(limit: 10, offset: 0);
 // page.items, page.totalCount, page.hasMore
@@ -64,7 +73,50 @@ final facilitiesChat = await chat.getOrCreateDepartmentChat(AdminDepartment.faci
 final messages = await chat.getMessages(community.id);
 ```
 
-## 3. Error Handling
+## 3. Offline SQLite Cache & Pending Report Outbox (`local/`)
+
+Supabase remains the authority for auth roles, RLS, `is_gps_verified`, `contribution_events` points, and signed photo URLs. When offline, `OfflineCacheService` and `OfflineSyncService` provide stale-while-revalidate reads and FIFO report queueing backed by `campus_safety_cache.db`:
+
+```dart
+final offlineCache = OfflineCacheService();
+final offlineSync = OfflineSyncService(cacheService: offlineCache);
+
+// Stale-while-revalidate reads (returns `isFromCache` & `syncedAt`)
+final pinsResult = await offlineCache.getPresetPins();
+final reportsResult = await offlineCache.getMyReportsPage(userId: currentUserId);
+final chatResult = await offlineCache.getChannelMessages(
+  userId: currentUserId,
+  channelId: community.id,
+  channelType: ChatChannelType.community,
+);
+
+// Submit online or automatically queue offline (copies photos to app-private storage)
+final outcome = await offlineSync.submitReportOrQueue(
+  reporterId: currentUserId,
+  pinId: 'pin_block_5',
+  categoryKey: 'facilities',
+  title: 'Loose handrail',
+  location: 'UTS Block 5 · South stairs',
+  description: 'Lower bracket is loose.',
+  reporterLat: 2.340639,
+  reporterLng: 111.844194,
+  attachments: [ReportAttachmentUpload(fileName: 'photo.jpg', bytes: imageBytes)],
+);
+if (outcome.isQueuedOffline) {
+  // Show "Queued offline" badge; `outcome.queuedDraft!.wasInCampusAtCapture`
+  // preserves capture-time GPS bounds check for display.
+}
+
+// Flush FIFO outbox on connectivity restore or manual retry (locked against double-submit)
+final summary = await offlineSync.flushPendingReports(currentUserId);
+```
+
+- **Privacy & Sign-Out Hygiene:** `AuthService.signOut()` and `signOutLocalSession()` automatically wipe `cached_profile` (including any `avatar_local_path` file on disk), `cached_reports` (cascading `cached_report_updates`), `cached_messages`, and `pending_reports` (including local photo files) for the signed-out user whenever SQLite is open, while preserving shared campus reference tables (`cached_pins`, `cached_campus_settings`, `cached_categories`).
+- **Offline Avatar Sync:** `cached_profile` (SQLite schema v2, upgraded automatically via `onUpgrade`) stores `avatar_url` and optional `avatar_local_path`. Call `offlineCache.updateCachedProfileAvatar(userId: currentUserId, avatarUrl: updatedProfile.avatarUrl, avatarLocalPath: localCopyPath)` right after uploading or removing an avatar to keep local SQLite in sync immediately.
+- **Scope Guard:** Admin-only queues, moderation flags, and `admin_super_admin` channels are never cached in SQLite.
+- **Retention Caps:** `cached_messages` keeps the latest 100 messages per channel; `cached_reports` retains all unresolved reports (`pending`, `in_progress`) plus the latest 20 resolved/rejected reports.
+
+## 4. Error Handling
 
 All wrappers throw `DatabaseException` with a machine-readable `code` and user-friendly `message`:
 

@@ -1,6 +1,6 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../client';
-import { throwMappedDatabaseError } from '../errors';
+import { DatabaseException, throwMappedDatabaseError } from '../errors';
 import type {
   AdminDashboardStats,
   IncidentReport,
@@ -175,6 +175,29 @@ export async function updateReportStatus(
     return mapReport(data as Record<string, unknown>);
   } catch (err) {
     throwMappedDatabaseError(err, 'update_report_status_failed');
+  }
+}
+
+/**
+ * Super Admin: Permanently deletes a report (enforced by RLS `reports_delete_super_admin`).
+ */
+export async function deleteReport(reportId: string): Promise<void> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('reports')
+      .delete()
+      .eq('id', reportId)
+      .select('id');
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new DatabaseException(
+        'delete_report_denied',
+        'The report was not deleted (it may not exist, or you do not have permission).',
+      );
+    }
+  } catch (err) {
+    throwMappedDatabaseError(err, 'delete_report_failed');
   }
 }
 

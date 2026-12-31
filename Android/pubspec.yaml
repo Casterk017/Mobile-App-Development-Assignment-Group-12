@@ -42,6 +42,7 @@ dependencies:
   # SQLite for Local Caching
   sqflite: ^2.3.0
   path: ^1.8.3
+  path_provider: ^2.1.5
 
   # Supabase Cloud Database & Environment Configuration
   supabase_flutter: ^2.8.4
@@ -52,6 +53,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  sqflite_common_ffi: ^2.3.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

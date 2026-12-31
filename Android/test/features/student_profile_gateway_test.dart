@@ -51,6 +51,8 @@ class ProfileService extends AuthService {
   Future<ProfileModel> updateMyProfile({
     String? displayName,
     String? publicAlias,
+    String? avatarUrl,
+    bool clearAvatar = false,
   }) async {
     receivedName = displayName;
     receivedAlias = publicAlias;
