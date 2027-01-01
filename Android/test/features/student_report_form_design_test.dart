@@ -93,6 +93,30 @@ void main() {
                 .onPressed,
             isNotNull,
           );
+          if (!enlarged) {
+            final gpsPanel = find.byKey(const ValueKey('report-gps-panel'));
+            final evidencePanel = find.byKey(
+              const ValueKey('report-evidence-panel'),
+            );
+            expect(
+              find.descendant(
+                of: evidencePanel,
+                matching: find.byKey(const ValueKey('capture-report-gps')),
+              ),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: gpsPanel,
+                matching: find.byKey(const ValueKey('add-report-photos')),
+              ),
+              findsNothing,
+            );
+            expect(
+              tester.getTopLeft(gpsPanel).dy,
+              lessThan(tester.getTopLeft(evidencePanel).dy),
+            );
+          }
           final scroll = find
               .byWidgetPredicate(
                 (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
@@ -149,6 +173,21 @@ void main() {
           expect(
             find.byKey(const ValueKey('capture-report-gps')),
             findsOneWidget,
+          );
+          expect(find.byType(Switch), findsNothing);
+          expect(
+            find.ancestor(
+              of: find.byKey(const ValueKey('capture-report-gps')),
+              matching: find.byKey(const ValueKey('report-gps-panel')),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.ancestor(
+              of: find.byKey(const ValueKey('capture-report-gps')),
+              matching: find.byKey(const ValueKey('report-evidence-panel')),
+            ),
+            findsNothing,
           );
           if (!enlarged) {
             final position = tester.state<ScrollableState>(scroll).position;

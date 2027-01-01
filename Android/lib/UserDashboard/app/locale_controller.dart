@@ -90,6 +90,22 @@ class CampusStrings {
   }
 
   static const Map<String, List<String>> translations = {
+    "chatCommunitySection": ["Community", "Komuniti", "\u793e\u533a"],
+    "chatOpenConversation": [
+      "View conversation",
+      "Lihat perbualan",
+      "\u67e5\u770b\u804a\u5929",
+    ],
+    "chatStartConversation": [
+      "Start a conversation",
+      "Mulakan perbualan",
+      "\u5f00\u59cb\u804a\u5929",
+    ],
+    "chatPreviewUnavailable": [
+      "Message previews could not be updated.",
+      "Pratonton mesej tidak dapat dikemas kini.",
+      "\u65e0\u6cd5\u66f4\u65b0\u6d88\u606f\u9884\u89c8\u3002",
+    ],
     'authStudentSignInCaption': [
       'Sign in to your student account.',
       'Log masuk ke akaun pelajar anda.',
@@ -411,6 +427,48 @@ class CampusStrings {
       "Photos could not be selected. Please try again.",
       "Foto tidak dapat dipilih. Sila cuba lagi.",
       "\u65e0\u6cd5\u9009\u62e9\u7167\u7247\uff0c\u8bf7\u91cd\u8bd5\u3002",
+    ],
+    "reportGpsCurrent": [
+      "Current location",
+      "Lokasi semasa",
+      "\u5f53\u524d\u4f4d\u7f6e",
+    ],
+    "reportGpsOptional": [
+      "Optional GPS attachment",
+      "Lampiran GPS pilihan",
+      "\u53ef\u9009GPS\u9644\u4ef6",
+    ],
+    "reportGpsGet": [
+      "Get location",
+      "Dapatkan lokasi",
+      "\u83b7\u53d6\u4f4d\u7f6e",
+    ],
+    "reportGpsLoading": [
+      "Getting location...",
+      "Mendapatkan lokasi...",
+      "\u6b63\u5728\u83b7\u53d6\u4f4d\u7f6e...",
+    ],
+    "reportGpsAttached": [
+      "Location attached",
+      "Lokasi dilampirkan",
+      "\u5df2\u6dfb\u52a0\u4f4d\u7f6e",
+    ],
+    "reportGpsRemove": ["Remove", "Buang", "\u79fb\u9664"],
+    "reportGpsRetry": ["Try again", "Cuba lagi", "\u91cd\u8bd5"],
+    "homeLocationDenied": [
+      "You haven\u2019t provided your current location, but you can still report an incident.",
+      "Anda belum memberikan lokasi semasa anda, tetapi anda masih boleh melaporkan kejadian.",
+      "\u60a8\u672a\u63d0\u4f9b\u5f53\u524d\u4f4d\u7f6e\uff0c\u4f46\u4ecd\u53ef\u62a5\u544a\u4e8b\u4ef6\u3002",
+    ],
+    "homeLocationOutside": [
+      "You appear to be outside campus, but you can still report an incident.",
+      "Anda kelihatan berada di luar kampus, tetapi anda masih boleh melaporkan kejadian.",
+      "\u60a8\u4f3c\u4e4e\u5728\u6821\u56ed\u5916\uff0c\u4f46\u4ecd\u53ef\u62a5\u544a\u4e8b\u4ef6\u3002",
+    ],
+    "reportFilterAll": [
+      "All reports",
+      "Semua laporan",
+      "\u5168\u90e8\u62a5\u544a",
     ],
     "reportGps": [
       "Your current position (optional)",
@@ -1535,6 +1593,71 @@ class CampusStrings {
       'Follow your reports and understand their progress.',
       'Ikuti laporan anda dan fahami kemajuannya.',
       '查看您的报告并了解处理进度。',
+    ],
+    "reportsCompactSummary": [
+      "{count} submitted \u00b7 {rate} resolved",
+      "{count} dihantar \u00b7 {rate} selesai",
+      "\u5df2\u63d0\u4ea4 {count} \u00b7 \u5df2\u89e3\u51b3 {rate}",
+    ],
+    "reportsYourReports": [
+      "Your reports",
+      "Laporan anda",
+      "\u60a8\u7684\u62a5\u544a",
+    ],
+    "reportsAllDates": [
+      "All dates",
+      "Semua tarikh",
+      "\u6240\u6709\u65e5\u671f",
+    ],
+    "reportsAllCategories": [
+      "All categories",
+      "Semua kategori",
+      "\u6240\u6709\u7c7b\u522b",
+    ],
+    "reportsNotSubmitted": [
+      "Not submitted",
+      "Belum dihantar",
+      "\u672a\u63d0\u4ea4",
+    ],
+    "reportsStatusHeading": [
+      "Report status",
+      "Status laporan",
+      "\u62a5\u544a\u72b6\u6001",
+    ],
+    "reportsResolvedCount": [
+      "{resolved} of {count} submitted reports",
+      "{resolved} daripada {count} laporan dihantar",
+      "{count} \u4efd\u5df2\u63d0\u4ea4\u62a5\u544a\u4e2d\uff0c{resolved} \u4efd\u5df2\u89e3\u51b3",
+    ],
+    "reportsShortFormula": [
+      "Resolved \u00f7 submitted \u00d7 100",
+      "Selesai \u00f7 dihantar \u00d7 100",
+      "\u5df2\u89e3\u51b3 \u00f7 \u5df2\u63d0\u4ea4 \u00d7 100",
+    ],
+    "reportsByCategory": [
+      "Reports by category",
+      "Laporan mengikut kategori",
+      "\u6309\u7c7b\u522b\u7edf\u8ba1",
+    ],
+    "reportsViewHistory": [
+      "View report history",
+      "Lihat sejarah laporan",
+      "\u67e5\u770b\u62a5\u544a\u5386\u53f2",
+    ],
+    "reportsLatestUpdate": [
+      "Latest update",
+      "Kemas kini terkini",
+      "\u6700\u65b0\u66f4\u65b0",
+    ],
+    'reportsNoCategoryData': [
+      'No category data',
+      'Tiada data kategori',
+      '\u6682\u65e0\u7c7b\u522b\u6570\u636e',
+    ],
+    'reportsSearchHint': [
+      'Search reports',
+      'Cari laporan',
+      '\u641c\u7d22\u62a5\u544a',
     ],
     'overview': ['Overview', 'Ringkasan', '概览'],
     'history': ['History', 'Sejarah', '历史'],

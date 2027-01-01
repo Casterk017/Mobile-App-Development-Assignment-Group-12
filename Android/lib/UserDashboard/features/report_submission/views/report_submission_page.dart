@@ -7,6 +7,7 @@ import '../../../app/locale_controller.dart';
 import '../models/report_draft.dart';
 import '../widgets/report_submission_receipt.dart';
 import '../widgets/report_evidence_editor.dart';
+import '../widgets/report_location_editor.dart';
 import '../widgets/report_review_photos.dart';
 import '../widgets/report_location_banner.dart';
 import '../widgets/report_form_field_row.dart';
@@ -631,16 +632,26 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              if (vm.mediaPicker != null ||
-                                  vm.locationSource != null)
-                                section('2', s.t('reportEvidenceHeading')),
-                              if (vm.mediaPicker != null ||
-                                  vm.locationSource != null)
+                              if (vm.locationSource != null) ...[
+                                section('2', s.t('location')),
+                                CampusPanel(
+                                  key: const ValueKey('report-gps-panel'),
+                                  padding: const EdgeInsets.all(10),
+                                  child: ReportLocationEditor(vm: vm),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              if (vm.mediaPicker != null) ...[
+                                section(
+                                  vm.locationSource == null ? '2' : '3',
+                                  s.t('reportEvidenceHeading'),
+                                ),
                                 CampusPanel(
                                   key: const ValueKey('report-evidence-panel'),
                                   padding: const EdgeInsets.all(10),
                                   child: ReportEvidenceEditor(vm: vm),
                                 ),
+                              ],
                               const SizedBox(height: 4),
                             ],
                           ),

@@ -224,19 +224,11 @@ class StudentShellState extends State<StudentShell> {
         body: AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
-            statusBarIconBrightness:
-                _index == 0 || Theme.of(context).brightness == Brightness.dark
-                ? Brightness.light
-                : Brightness.dark,
-            statusBarBrightness:
-                _index == 0 || Theme.of(context).brightness == Brightness.dark
-                ? Brightness.dark
-                : Brightness.light,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
           ),
           child: ColoredBox(
-            color: _index == 0
-                ? DashboardPage.headerStart
-                : Theme.of(context).scaffoldBackgroundColor,
+            color: DashboardPage.headerStart,
             child: SafeArea(
               top: true,
               bottom: false,

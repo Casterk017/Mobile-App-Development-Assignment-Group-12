@@ -245,7 +245,7 @@ void main() {
       await vm.loadCategories();
       await vm.captureLocation();
       expect(vm.reporterLocation, isNull);
-      expect(vm.evidenceError, 'gpsDenied');
+      expect(vm.locationError, 'gpsDenied');
       expect(await vm.submit(draft), isTrue);
     },
   );
@@ -291,7 +291,7 @@ void main() {
         ),
         isFalse,
       );
-      expect(vm.evidenceError, 'gpsExpired');
+      expect(vm.locationError, 'gpsExpired');
     },
   );
   test('upload adapter preserves incident pin separately from reporter GPS and sends actual MIME', () async {

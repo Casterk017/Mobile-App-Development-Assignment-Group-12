@@ -99,15 +99,8 @@ class ChatMessageBubble extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 9, 12, 6),
               decoration: BoxDecoration(
                 color: isMine
-                    ? null
+                    ? (dark ? const Color(0xFFA9E3CC) : const Color(0xFFB4EED4))
                     : (dark ? CampusColors.darkSurfaceMuted : scheme.surface),
-                gradient: isMine
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFCCF3E4), Color(0xFF9FDBC5)],
-                      )
-                    : null,
                 border: Border.all(
                   color: isMine
                       ? const Color(0xFF8DCCB5)
@@ -123,10 +116,10 @@ class ChatMessageBubble extends StatelessWidget {
                   ),
                 ],
                 borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(12),
-                  topRight: const Radius.circular(12),
-                  bottomLeft: Radius.circular(isMine ? 12 : 3),
-                  bottomRight: Radius.circular(isMine ? 3 : 12),
+                  topLeft: Radius.circular(isMine || grouped ? 16 : 4),
+                  topRight: Radius.circular(!isMine || grouped ? 16 : 4),
+                  bottomLeft: const Radius.circular(16),
+                  bottomRight: const Radius.circular(16),
                 ),
               ),
               child: Column(
@@ -183,17 +176,6 @@ class ChatMessageBubble extends StatelessWidget {
                           color: metadata,
                         ),
                       ),
-                      if (message.delivery == MessageDelivery.demoLocal) ...[
-                        const SizedBox(width: 4),
-                        Tooltip(
-                          message: s.t('localOnly'),
-                          child: Icon(
-                            Icons.phone_android_outlined,
-                            size: 10,
-                            color: metadata,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],
@@ -225,8 +207,10 @@ class ChatMessageBubble extends StatelessWidget {
                           child: CircleAvatar(
                             key: ValueKey('chat-avatar-${message.id}'),
                             radius: 16,
-                            backgroundColor: scheme.primaryContainer,
-                            foregroundColor: scheme.primary,
+                            backgroundColor: dark
+                                ? const Color(0xFF9FDBC5)
+                                : const Color(0xFFD4F4E5),
+                            foregroundColor: const Color(0xFF145540),
                             child: admin
                                 ? const Icon(
                                     Icons.verified_user_outlined,
@@ -236,7 +220,7 @@ class ChatMessageBubble extends StatelessWidget {
                                     initials.isEmpty ? '?' : initials,
                                     style: theme.textTheme.labelMedium
                                         ?.copyWith(
-                                          color: scheme.primary,
+                                          color: const Color(0xFF145540),
                                           fontWeight: FontWeight.w700,
                                         ),
                                   ),

@@ -70,15 +70,27 @@ void main() {
       await tester.pumpWidget(MyApp(auth: auth, reportsGateway: gateway));
       await tester.pumpAndSettle();
       final stale = gateway.change!;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pumpAndSettle();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pumpAndSettle();
+      }
       expect(gateway.stops, 1);
       final before = gateway.reads;
       stale();
       await tester.pumpAndSettle();
       expect(gateway.reads, before);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pumpAndSettle();
+      }
       expect(gateway.starts, 2);
       expect(gateway.reads, greaterThan(before));
       final resumed = gateway.reads;

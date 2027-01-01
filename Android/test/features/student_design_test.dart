@@ -323,6 +323,8 @@ void main() {
       await press(tester, 'open-campus-map');
       expect(fixture.mapOpens, 1);
       await press(tester, 'nav-reports');
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
       await capturePreview(tester, 'approved_reports_overview');
       await tester.tap(find.text('History'));
       await tester.pumpAndSettle();

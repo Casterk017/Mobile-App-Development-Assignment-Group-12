@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../my_reports/models/report_ui_model.dart';
 import '../../my_reports/view_models/my_reports_view_model.dart';
 import '../data/student_activity_gateway.dart';
+import '../../community_chat/models/chat_message_ui_model.dart';
 
 class ReportNotice {
   const ReportNotice(this.report, this.update);
@@ -47,6 +48,11 @@ class StudentActivityController extends ChangeNotifier
   final _positions = <String, MessagePosition>{};
   final _seenNotices = <String>{};
   Map<String, int> _counts = {};
+  Map<String, ChatMessageUiModel?> _previews = {};
+  bool hasInboxPreviews = false;
+  bool previewError = false;
+  ChatMessageUiModel? previewFor(String room) => _previews[room];
+  bool hasPreviewFor(String room) => _previews.containsKey(room);
   bool _closed = false, _foreground = true, _busy = false, _again = false;
   bool loading = true, hasError = false, storageError = false;
   String? _openRoom;
@@ -162,6 +168,11 @@ class StudentActivityController extends ChangeNotifier
         final rooms = await gateway.rooms(studentId);
         if (_closed || !_foreground) return;
         final counts = <String, int>{};
+        final previews = <String, ChatMessageUiModel?>{};
+        final previewGateway = gateway is StudentRoomPreviewGateway
+            ? gateway as StudentRoomPreviewGateway
+            : null;
+        var failedPreview = false;
         for (final room in rooms) {
           if (_closed || !_foreground) return;
           var position = _positions[room.id];
@@ -182,6 +193,28 @@ class StudentActivityController extends ChangeNotifier
           }
           final count = await gateway.unread(studentId, room, position);
           counts[room.key] = (counts[room.key] ?? 0) + count;
+          if (previewGateway != null) {
+            try {
+              final preview = await previewGateway.latestMessage(
+                studentId,
+                room,
+              );
+              if (_closed || !_foreground) return;
+              final previous = previews[room.key];
+              if (!previews.containsKey(room.key) ||
+                  preview != null &&
+                      (previous == null ||
+                          preview.sentAt.isAfter(previous.sentAt) ||
+                          preview.sentAt == previous.sentAt &&
+                              preview.id.compareTo(previous.id) > 0)) {
+                previews[room.key] = preview;
+              }
+            } catch (_) {
+              failedPreview = true;
+              if (_previews.containsKey(room.key))
+                previews[room.key] = _previews[room.key];
+            }
+          }
         }
         if (_closed || !_foreground) return;
         if (revision != _roomRevision) {
@@ -189,6 +222,11 @@ class StudentActivityController extends ChangeNotifier
           continue;
         }
         _counts = counts;
+        if (previewGateway != null) {
+          _previews = previews;
+          hasInboxPreviews = true;
+          previewError = failedPreview;
+        }
         hasError = false;
         loading = false;
         notifyListeners();

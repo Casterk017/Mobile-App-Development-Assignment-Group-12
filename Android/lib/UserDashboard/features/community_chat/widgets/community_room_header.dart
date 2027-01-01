@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/locale_controller.dart';
+import 'chat_style.dart';
 
-/// A compact conversation header. No implied online or membership information.
+/// Compact room identity; no invented online, typing or membership states.
 class CommunityRoomHeader extends StatelessWidget {
   const CommunityRoomHeader({
     super.key,
@@ -19,66 +20,44 @@ class CommunityRoomHeader extends StatelessWidget {
   final bool support, compact;
   final VoidCallback onRules;
   final VoidCallback? onBack;
-
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       key: const ValueKey('chat-room-header'),
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-      ),
+      padding: EdgeInsets.fromLTRB(4, compact ? 8 : 14, 4, compact ? 10 : 16),
+      decoration: BoxDecoration(gradient: ChatStyle.headerGradient(context)),
       child: Row(
         children: [
           if (onBack != null)
             BackButton(
               key: const ValueKey('back-to-chat-list'),
+              color: Colors.white,
               onPressed: onBack,
             )
           else
             const SizedBox(width: 12),
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: scheme.primaryContainer,
-            child: Icon(
-              roomIcon ??
-                  (support
-                      ? Icons.support_agent_outlined
-                      : Icons.groups_outlined),
-              size: 21,
-              color: scheme.primary,
-            ),
+          ChatRoomAvatar(
+            icon:
+                roomIcon ??
+                (support
+                    ? Icons.support_agent_outlined
+                    : Icons.groups_outlined),
+            size: compact ? 34 : 40,
+            circular: true,
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                    ),
-                  ),
-                  if (support && !compact) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      audience,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ],
+            child: Semantics(
+              label: audience,
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Colors.white,
+                  fontSize: compact ? 15 : 17,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
               ),
             ),
           ),
@@ -86,8 +65,8 @@ class CommunityRoomHeader extends StatelessWidget {
             key: const ValueKey('community-rules'),
             tooltip: s.t('guidelines'),
             onPressed: onRules,
-            iconSize: 21,
-            icon: const Icon(Icons.policy_outlined),
+            style: IconButton.styleFrom(foregroundColor: Colors.white),
+            icon: const Icon(Icons.shield_outlined, size: 24),
           ),
         ],
       ),

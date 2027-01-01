@@ -14,6 +14,8 @@ import 'features/profile/data/student_profile_gateway.dart';
 import 'features/profile/data/student_avatar_gateway.dart';
 import 'features/profile/models/student_avatar_photo.dart';
 import 'features/dashboard/widgets/campus_map_launcher.dart';
+import 'features/dashboard/view_models/home_location_controller.dart';
+import '../Map/features/campus_map/presentation/campus_map_preview.dart';
 import '../Map/features/campus_map/campus_map_entry.dart';
 import '../Map/features/campus_map/navigation/map_external_bridges.dart';
 import 'features/report_submission/data/student_report_submission_gateway.dart';
@@ -87,6 +89,7 @@ Future<void> main() async {
       avatarPicker: DeviceStudentAvatarPicker(),
       recoveryGateway: auth == null ? null : SupabaseStudentRecoveryGateway(),
       campusMapOpener: CampusMapEntry.openMap,
+      homeLocation: HomeLocationController.device(),
       helpContacts: officialCampusContacts(),
       submissionGateway: SupabaseStudentReportSubmissionGateway(),
       attachmentGateway: SupabaseStudentAttachmentGateway(),
@@ -112,6 +115,7 @@ class MyApp extends StatefulWidget {
     this.avatarPicker,
     this.accountPreferences,
     this.campusMapOpener,
+    this.homeLocation,
     this.submissionGateway,
     this.reportMediaPicker,
     this.attachmentGateway,
@@ -122,6 +126,7 @@ class MyApp extends StatefulWidget {
     this.connectionUnavailable = false,
     this.initialPreferences = const StudentPreferenceSnapshot(),
   });
+  final HomeLocationController? homeLocation;
   final StudentPreferences? preferences;
   final StudentAuthGateway? auth;
   final StudentReportsGateway? reportsGateway;
@@ -577,6 +582,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _auth?.removeListener(_authChanged);
     _auth?.dispose();
     _accountUi?.dispose();
+    widget.homeLocation?.dispose();
     _locale.dispose();
     _appearance.dispose();
     _reports.dispose();
@@ -719,6 +725,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       final account = _accountUi;
                       return CampusMapLauncher(
                         showExpandControl: false,
+                        preview: CampusMapPreview(
+                          homeLocation: widget.homeLocation,
+                        ),
                         onOpen: () {
                           if (mounted &&
                               account != null &&

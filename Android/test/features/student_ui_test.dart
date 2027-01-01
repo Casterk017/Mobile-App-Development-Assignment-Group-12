@@ -738,7 +738,8 @@ void main() {
       find.descendant(
         of: find.byType(MyReportsPage),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Text && widget.data == 'DEMO-106',
+          (widget) =>
+              widget is Text && (widget.data?.startsWith('DEMO-106') ?? false),
         ),
       ),
       150,
@@ -754,7 +755,8 @@ void main() {
       find.descendant(
         of: find.byType(MyReportsPage),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Text && widget.data == 'DEMO-106',
+          (widget) =>
+              widget is Text && (widget.data?.startsWith('DEMO-106') ?? false),
         ),
       ),
       findsOneWidget,
@@ -832,7 +834,7 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('DEMO-106'),
+      find.byKey(const ValueKey('history-report-DEMO-106')),
       200,
       scrollable: find
           .byWidgetPredicate(
@@ -842,7 +844,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(find.text('DEMO-106'));
+    await tester.tap(find.byKey(const ValueKey('history-report-DEMO-106')));
     await tester.pumpAndSettle();
     expect(find.text('Report details'), findsOneWidget);
     await capturePreview(tester, 'report_details');
@@ -1360,6 +1362,8 @@ void main() {
     );
     addTearDown(vm.dispose);
     await tester.pumpWidget(host(MyReportsPage(viewModel: vm)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Retry'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();

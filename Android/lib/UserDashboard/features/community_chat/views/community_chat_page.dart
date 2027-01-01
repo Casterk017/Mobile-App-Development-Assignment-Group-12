@@ -330,355 +330,391 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
   @override
   Widget build(BuildContext context) {
     final s = CampusStrings.of(context);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
-        child: ListenableBuilder(
-          listenable: widget.viewModel,
-          builder: (context, _) {
-            final vm = widget.viewModel;
-            final messages = vm.messages;
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                if (_viewportHeight != constraints.maxHeight) {
-                  final follow =
-                      !_scroll.hasClients || _scroll.position.extentAfter < 100;
-                  _viewportHeight = constraints.maxHeight;
-                  if (follow) _scrollToLatest();
-                }
-                final compact = constraints.maxHeight < 500;
-                final minimumHeight =
-                    300 *
-                    MediaQuery.textScalerOf(context)
-                        .scale(1)
-                        .clamp(1, 2)
-                        .toDouble();
-                final content = Column(
-                  children: [
-                    CommunityRoomHeader(
-                      roomIcon: widget.roomIcon,
-                      onBack: widget.onBack,
-                      title: s.t(
-                        widget.roomTitleKey == 'chatTitle' ||
-                                widget.roomTitleKey == 'studentGroup'
-                            ? 'designCampusCommunity'
-                            : widget.roomTitleKey,
-                      ),
-                      audience: s.t(
-                        widget.roomTitleKey == 'chatTitle' ||
-                                widget.roomTitleKey == 'studentGroup'
-                            ? 'designCommunitySubtitle'
-                            : widget.roomAudienceKey,
-                      ),
-                      support:
-                          widget.roomTitleKey == 'adminGroup' ||
-                          widget.roomAudienceKey == 'privateSupportAudience',
-                      compact: compact,
-                      onRules: _guidelines,
-                    ),
-                    if (vm.liveStatus != ChatLiveStatus.off &&
-                        vm.liveStatus != ChatLiveStatus.live)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 4,
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListenableBuilder(
+            listenable: widget.viewModel,
+            builder: (context, _) {
+              final vm = widget.viewModel;
+              final messages = vm.messages;
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  if (_viewportHeight != constraints.maxHeight) {
+                    final follow =
+                        !_scroll.hasClients ||
+                        _scroll.position.extentAfter < 100;
+                    _viewportHeight = constraints.maxHeight;
+                    if (follow) _scrollToLatest();
+                  }
+                  final compact = constraints.maxHeight < 500;
+                  final minimumHeight =
+                      300 *
+                      MediaQuery.textScalerOf(context)
+                          .scale(1)
+                          .clamp(1, 2)
+                          .toDouble();
+                  final content = Column(
+                    children: [
+                      CommunityRoomHeader(
+                        roomIcon: widget.roomIcon,
+                        onBack: widget.onBack,
+                        title: s.t(
+                          widget.roomTitleKey == 'chatTitle' ||
+                                  widget.roomTitleKey == 'studentGroup'
+                              ? 'designCampusCommunity'
+                              : widget.roomTitleKey,
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              vm.liveStatus == ChatLiveStatus.live
-                                  ? Icons.wifi
-                                  : Icons.wifi_off,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                s.t(vm.liveStatus.labelKey),
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ),
-                            if (vm.liveStatus == ChatLiveStatus.interrupted &&
-                                vm.reconnectLive != null)
-                              TextButton(
-                                key: const ValueKey('reconnect-chat'),
-                                onPressed: vm.reconnectLive,
-                                child: Text(s.t('retry')),
-                              ),
-                          ],
+                        audience: s.t(
+                          widget.roomTitleKey == 'chatTitle' ||
+                                  widget.roomTitleKey == 'studentGroup'
+                              ? 'designCommunitySubtitle'
+                              : widget.roomAudienceKey,
                         ),
+                        support:
+                            widget.roomTitleKey == 'adminGroup' ||
+                            widget.roomAudienceKey == 'privateSupportAudience',
+                        compact: compact,
+                        onRules: _guidelines,
                       ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: vm.loading
-                          ? StudentStatePanel(
-                              icon: Icons.forum_outlined,
-                              title: s.t('loadingMessages'),
-                              message: '',
-                              loading: true,
-                            )
-                          : vm.hasError
-                          ? SingleChildScrollView(
-                              child: StudentStatePanel(
-                                icon: Icons.cloud_off,
-                                title: s.t('loadError'),
-                                message: s.t('tryAgain'),
-                                action: s.t('retry'),
-                                onAction: vm.hasLoader ? vm.refresh : null,
+                      if (vm.liveStatus != ChatLiveStatus.off &&
+                          vm.liveStatus != ChatLiveStatus.live)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                vm.liveStatus == ChatLiveStatus.live
+                                    ? Icons.wifi
+                                    : Icons.wifi_off,
+                                size: 14,
                               ),
-                            )
-                          : messages.isEmpty
-                          ? SingleChildScrollView(
-                              child: StudentStatePanel(
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  s.t(vm.liveStatus.labelKey),
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ),
+                              if (vm.liveStatus == ChatLiveStatus.interrupted &&
+                                  vm.reconnectLive != null)
+                                TextButton(
+                                  key: const ValueKey('reconnect-chat'),
+                                  onPressed: vm.reconnectLive,
+                                  child: Text(s.t('retry')),
+                                ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: vm.loading
+                            ? StudentStatePanel(
                                 icon: Icons.forum_outlined,
-                                title: s.t('noMessages'),
-                                message: s.t('noMessagesBody'),
-                              ),
-                            )
-                          : ListView.builder(
-                              key: const ValueKey('chat-message-list'),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              controller: _scroll,
-                              reverse: false,
-                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                              itemCount:
-                                  messages.length +
-                                  (vm.hasOlder || vm.olderError ? 1 : 0),
-                              itemBuilder: (context, itemIndex) {
-                                final hasHeader = vm.hasOlder || vm.olderError;
-                                if (hasHeader && itemIndex == 0) {
-                                  return TextButton(
-                                    key: const ValueKey('load-older-messages'),
-                                    onPressed: vm.loadingOlder || vm.syncing
-                                        ? null
-                                        : _loadOlder,
-                                    child: Text(
-                                      s.t(
-                                        vm.loadingOlder
-                                            ? 'loadingOlderMessages'
-                                            : vm.olderError
-                                            ? 'retryOlderMessages'
-                                            : 'loadOlderMessages',
+                                title: s.t('loadingMessages'),
+                                message: '',
+                                loading: true,
+                              )
+                            : vm.hasError
+                            ? SingleChildScrollView(
+                                child: StudentStatePanel(
+                                  icon: Icons.cloud_off,
+                                  title: s.t('loadError'),
+                                  message: s.t('tryAgain'),
+                                  action: s.t('retry'),
+                                  onAction: vm.hasLoader ? vm.refresh : null,
+                                ),
+                              )
+                            : messages.isEmpty
+                            ? SingleChildScrollView(
+                                child: StudentStatePanel(
+                                  icon: Icons.forum_outlined,
+                                  title: s.t('noMessages'),
+                                  message: s.t('noMessagesBody'),
+                                ),
+                              )
+                            : ListView.builder(
+                                key: const ValueKey('chat-message-list'),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                controller: _scroll,
+                                reverse: false,
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  0,
+                                ),
+                                itemCount:
+                                    messages.length +
+                                    (vm.hasOlder || vm.olderError ? 1 : 0),
+                                itemBuilder: (context, itemIndex) {
+                                  final hasHeader =
+                                      vm.hasOlder || vm.olderError;
+                                  if (hasHeader && itemIndex == 0) {
+                                    return TextButton(
+                                      key: const ValueKey(
+                                        'load-older-messages',
                                       ),
-                                    ),
-                                  );
-                                }
-                                final index = itemIndex - (hasHeader ? 1 : 0);
-                                final message = messages[index];
-                                final local = message.sentAt.toLocal();
-                                final previous = index == 0
-                                    ? null
-                                    : messages[index - 1];
-                                final previousDate = previous?.sentAt.toLocal();
-                                final newDay =
-                                    previousDate == null ||
-                                    DateUtils.dateOnly(previousDate) !=
-                                        DateUtils.dateOnly(local);
-                                final grouped =
-                                    !newDay &&
-                                    previous?.senderId == message.senderId &&
-                                    previous?.role == message.role &&
-                                    message.sentAt
-                                            .difference(previous!.sentAt)
-                                            .inMinutes <
-                                        5;
-                                final today = DateUtils.dateOnly(
-                                  DateTime.now(),
-                                );
-                                final day = DateUtils.dateOnly(local);
-                                final label = day == today
-                                    ? s.t('today')
-                                    : day ==
-                                          today.subtract(
-                                            const Duration(days: 1),
-                                          )
-                                    ? s.t('yesterday')
-                                    : s.date(local, time: false);
-                                return Column(
-                                  key: ValueKey(message.id),
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (newDay)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 12,
+                                      onPressed: vm.loadingOlder || vm.syncing
+                                          ? null
+                                          : _loadOlder,
+                                      child: Text(
+                                        s.t(
+                                          vm.loadingOlder
+                                              ? 'loadingOlderMessages'
+                                              : vm.olderError
+                                              ? 'retryOlderMessages'
+                                              : 'loadOlderMessages',
                                         ),
-                                        child: Row(
-                                          children: [
-                                            const Expanded(child: Divider()),
-                                            Padding(
+                                      ),
+                                    );
+                                  }
+                                  final index = itemIndex - (hasHeader ? 1 : 0);
+                                  final message = messages[index];
+                                  final local = message.sentAt.toLocal();
+                                  final previous = index == 0
+                                      ? null
+                                      : messages[index - 1];
+                                  final previousDate = previous?.sentAt
+                                      .toLocal();
+                                  final newDay =
+                                      previousDate == null ||
+                                      DateUtils.dateOnly(previousDate) !=
+                                          DateUtils.dateOnly(local);
+                                  final grouped =
+                                      !newDay &&
+                                      previous?.senderId == message.senderId &&
+                                      previous?.role == message.role &&
+                                      message.sentAt
+                                              .difference(previous!.sentAt)
+                                              .inMinutes <
+                                          5;
+                                  final today = DateUtils.dateOnly(
+                                    DateTime.now(),
+                                  );
+                                  final day = DateUtils.dateOnly(local);
+                                  final label = day == today
+                                      ? s.t('today')
+                                      : day ==
+                                            today.subtract(
+                                              const Duration(days: 1),
+                                            )
+                                      ? s.t('yesterday')
+                                      : s.date(local, time: false);
+                                  return Column(
+                                    key: ValueKey(message.id),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (newDay)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          child: Center(
+                                            child: Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                     horizontal: 12,
+                                                    vertical: 5,
                                                   ),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primaryContainer,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
                                               child: Text(
                                                 label,
                                                 style: Theme.of(context)
                                                     .textTheme
-                                                    .bodySmall,
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      fontSize: 11,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .onPrimaryContainer,
+                                                    ),
                                               ),
                                             ),
-                                            const Expanded(child: Divider()),
-                                          ],
+                                          ),
                                         ),
+                                      ChatMessageBubble(
+                                        grouped: grouped,
+                                        message: message,
+                                        isMine:
+                                            message.senderId ==
+                                            vm.currentStudentId,
+                                        onReport: () => _report(message),
+                                        onBlock: message.senderId.isEmpty
+                                            ? null
+                                            : () => _block(message),
                                       ),
-                                    ChatMessageBubble(
-                                      grouped: grouped,
-                                      message: message,
-                                      isMine:
-                                          message.senderId ==
-                                          vm.currentStudentId,
-                                      onReport: () => _report(message),
-                                      onBlock: message.senderId.isEmpty
-                                          ? null
-                                          : () => _block(message),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                    ),
-                    if (_unread)
-                      TextButton.icon(
-                        key: const ValueKey('new-messages'),
-                        onPressed: () => _scrollToLatest(animate: true),
-                        icon: const Icon(Icons.arrow_downward),
-                        label: Text(s.t('newMessages')),
-                      ),
-
-                    Container(
-                      key: const ValueKey('community-composer'),
-                      margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .04),
-                            blurRadius: 14,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key: const ValueKey('chat-input'),
-                              controller: _input,
-                              focusNode: _focus,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 1.35,
+                                    ],
+                                  );
+                                },
                               ),
-                              keyboardType: TextInputType.multiline,
-                              keyboardAppearance: Theme.of(context).brightness,
-                              textInputAction: TextInputAction.send,
-                              onEditingComplete: () {},
-                              onSubmitted: (_) => _send(),
-                              onTapAlwaysCalled: true,
-                              onTap: () {
-                                _focus.requestFocus();
-                                // Reopen the IME even after Android Back hid it
-                                // while this field retained focus.
-                                SystemChannels.textInput.invokeMethod<void>(
-                                  'TextInput.show',
-                                );
-                              },
-                              enabled:
-                                  !vm.sending &&
-                                  !vm.loading &&
-                                  !vm.loadingOlder &&
-                                  !vm.hasError,
-                              minLines: 1,
-                              maxLines: compact ? 2 : 4,
-                              maxLength: 1000,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: InputDecoration(
-                                hintText: s.t(
-                                  widget.roomAudienceKey ==
-                                          'privateSupportAudience'
-                                      ? 'referenceMessage'
-                                      : 'designMessageCommunity',
-                                ),
-                                counterText: '',
-                                isDense: true,
-                                filled: true,
-                                fillColor: Theme.of(context)
+                      ),
+                      if (_unread)
+                        TextButton.icon(
+                          key: const ValueKey('new-messages'),
+                          onPressed: () => _scrollToLatest(animate: true),
+                          icon: const Icon(Icons.arrow_downward),
+                          label: Text(s.t('newMessages')),
+                        ),
+
+                      SafeArea(
+                        top: false,
+                        child: Container(
+                          key: const ValueKey('community-composer'),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surface,
+                            border: Border(
+                              top: BorderSide(
+                                color: Theme.of(context)
                                     .colorScheme
-                                    .surfaceContainerLow,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color: Theme.of(context)
+                                    .outlineVariant,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  key: const ValueKey('chat-input'),
+                                  controller: _input,
+                                  focusNode: _focus,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    height: 1.35,
+                                  ),
+                                  keyboardType: TextInputType.multiline,
+                                  keyboardAppearance: Theme.of(context)
+                                      .brightness,
+                                  textInputAction: TextInputAction.send,
+                                  onEditingComplete: () {},
+                                  onSubmitted: (_) => _send(),
+                                  onTapAlwaysCalled: true,
+                                  onTap: () {
+                                    _focus.requestFocus();
+                                    // Reopen the IME even after Android Back hid it
+                                    // while this field retained focus.
+                                    SystemChannels.textInput.invokeMethod<void>(
+                                      'TextInput.show',
+                                    );
+                                  },
+                                  enabled:
+                                      !vm.sending &&
+                                      !vm.loading &&
+                                      !vm.loadingOlder &&
+                                      !vm.hasError,
+                                  minLines: 1,
+                                  maxLines: compact ? 2 : 4,
+                                  maxLength: 1000,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  decoration: InputDecoration(
+                                    hintText: s.t(
+                                      widget.roomAudienceKey ==
+                                              'privateSupportAudience'
+                                          ? 'referenceMessage'
+                                          : 'designMessageCommunity',
+                                    ),
+                                    counterText: '',
+                                    isDense: true,
+                                    filled: true,
+                                    fillColor: Theme.of(context)
                                         .colorScheme
-                                        .outlineVariant,
+                                        .surfaceContainerLow,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(26),
+                                      borderSide: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        width: 1.4,
+                                      ),
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(26),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(26),
+                                      borderSide: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: _input,
-                            builder: (context, value, _) => IconButton.filled(
-                              key: const ValueKey('send-message'),
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                                shape: const CircleBorder(),
-                              ),
-                              onPressed:
-                                  vm.sending ||
-                                      vm.loadingOlder ||
-                                      vm.loading ||
-                                      vm.hasError ||
-                                      value.text.trim().isEmpty
-                                  ? null
-                                  : _send,
-                              tooltip: s.t('send'),
-                              icon: vm.sending
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                              const SizedBox(width: 8),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _input,
+                                builder: (context, value, _) =>
+                                    IconButton.filled(
+                                      key: const ValueKey('send-message'),
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                        shape: const CircleBorder(),
                                       ),
-                                    )
-                                  : const Icon(Icons.send_rounded, size: 21),
-                            ),
+                                      onPressed:
+                                          vm.sending ||
+                                              vm.loadingOlder ||
+                                              vm.loading ||
+                                              vm.hasError ||
+                                              value.text.trim().isEmpty
+                                          ? null
+                                          : _send,
+                                      tooltip: s.t('send'),
+                                      icon: vm.sending
+                                          ? const SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.send_rounded,
+                                              size: 21,
+                                            ),
+                                    ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                );
-                // On a short landscape screen or with the keyboard visible,
-                // keep the composer reachable without clipping enlarged text.
-                if (constraints.maxHeight < minimumHeight) {
-                  return SingleChildScrollView(
-                    reverse: true,
-                    child: SizedBox(height: minimumHeight, child: content),
+                    ],
                   );
-                }
-                return content;
-              },
-            );
-          },
+                  // On a short landscape screen or with the keyboard visible,
+                  // keep the composer reachable without clipping enlarged text.
+                  if (constraints.maxHeight < minimumHeight) {
+                    return SingleChildScrollView(
+                      reverse: true,
+                      child: SizedBox(height: minimumHeight, child: content),
+                    );
+                  }
+                  return content;
+                },
+              );
+            },
+          ),
         ),
       ),
     );

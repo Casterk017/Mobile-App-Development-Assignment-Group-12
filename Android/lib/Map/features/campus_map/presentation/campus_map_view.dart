@@ -19,10 +19,12 @@ class CampusMapView extends StatefulWidget {
     required this.pins,
     this.preview = false,
     this.locationEnabled = false,
+    this.initialFocus,
     this.onPinTap,
     this.mapBuilder,
   });
   final LatLngBounds bounds;
+  final LatLng? initialFocus;
   final List<BlockPinModel> pins;
   final bool preview, locationEnabled;
   final ValueChanged<String>? onPinTap;
@@ -37,6 +39,7 @@ class _CampusMapViewState extends State<CampusMapView> {
   CampusPreviewCamera? _previewArea;
   CameraPosition? _previewPosition;
   bool _correctingPreview = false;
+  bool _focusApplied = false, _userInteracted = false;
   bool _previewMoving = false;
   bool _zoomingPreview = false;
   final _pointers = <int>{};
@@ -50,6 +53,46 @@ class _CampusMapViewState extends State<CampusMapView> {
     _loadPin();
   }
 
+  CameraPosition _openingPosition(CampusPreviewCamera area) {
+    final focus = widget.initialFocus;
+    if (focus == null || !widget.bounds.contains(focus) || _userInteracted) {
+      return area.initialPosition;
+    }
+    return area.constrain(CameraPosition(target: focus, zoom: 18));
+  }
+
+  @override
+  void didUpdateWidget(covariant CampusMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFocus != widget.initialFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_applyOpeningFocus());
+      });
+    }
+  }
+
+  Future<void> _applyOpeningFocus() async {
+    final area = _previewArea;
+    final controller = _mapController;
+    if (!mounted ||
+        !widget.preview ||
+        _focusApplied ||
+        _userInteracted ||
+        widget.initialFocus == null ||
+        !widget.bounds.contains(widget.initialFocus!) ||
+        area == null ||
+        controller == null)
+      return;
+    _focusApplied = true;
+    final next = _openingPosition(area);
+    setState(() => _previewPosition = next);
+    try {
+      await controller.moveCamera(CameraUpdate.newCameraPosition(next));
+    } catch (_) {
+      // Closing a native map must not cause another capture or navigation.
+    }
+  }
+
   Future<void> _loadPin() async {
     try {
       final icon = await CampusPinIcon.load();
@@ -60,6 +103,7 @@ class _CampusMapViewState extends State<CampusMapView> {
   }
 
   void _pointerDown(PointerDownEvent event) {
+    _userInteracted = true;
     _pointers.add(event.pointer);
     _lastTap = null;
     _lastTapAt = null;
@@ -136,6 +180,7 @@ class _CampusMapViewState extends State<CampusMapView> {
   }
 
   Future<void> _zoomPreview(double delta) async {
+    _userInteracted = true;
     final area = _previewArea;
     final controller = _mapController;
     if (!widget.preview ||
@@ -265,7 +310,7 @@ class _CampusMapViewState extends State<CampusMapView> {
       final map = GoogleMap(
         mapType: MapType.satellite,
         initialCameraPosition:
-            previewArea?.initialPosition ??
+            (previewArea == null ? null : _openingPosition(previewArea)) ??
             CameraPosition(
               target: LatLng(
                 (bounds.southwest.latitude + bounds.northeast.latitude) / 2,
@@ -275,7 +320,7 @@ class _CampusMapViewState extends State<CampusMapView> {
             ),
         cameraTargetBounds: CameraTargetBounds(
           previewArea?.targetBounds(
-                _previewPosition?.zoom ?? previewArea.minimumZoom,
+                _previewPosition?.zoom ?? _openingPosition(previewArea).zoom,
               ) ??
               bounds,
         ),
@@ -293,9 +338,14 @@ class _CampusMapViewState extends State<CampusMapView> {
           setState(() {
             _mapController = controller;
             if (widget.preview)
-              _previewPosition ??= _previewArea?.initialPosition;
+              _previewPosition ??= _previewArea == null
+                  ? null
+                  : _openingPosition(_previewArea!);
           });
-          if (widget.preview) unawaited(_keepPreviewInside());
+          if (widget.preview) {
+            unawaited(_applyOpeningFocus());
+            unawaited(_keepPreviewInside());
+          }
         },
         onCameraMove: widget.preview ? _onPreviewMove : null,
         onCameraMoveStarted: widget.preview
@@ -318,7 +368,9 @@ class _CampusMapViewState extends State<CampusMapView> {
         tiltGesturesEnabled: false,
         markers: markers,
       );
-      final position = _previewPosition ?? previewArea?.initialPosition;
+      final position =
+          _previewPosition ??
+          (previewArea == null ? null : _openingPosition(previewArea));
       final zoom = position?.zoom ?? 17;
       final s = CampusStrings.of(context);
       final colors = Theme.of(context).colorScheme;

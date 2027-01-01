@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../Database/database.dart';
+import '../../community_chat/models/chat_message_ui_model.dart';
 
 /// A server message position; never a phone-clock timestamp.
 class MessagePosition implements Comparable<MessagePosition> {
@@ -47,8 +48,18 @@ abstract class StudentActivityGateway {
   Future<void> Function() watch(String studentId, void Function() onChanged);
 }
 
+/// Optional inbox capability. Reading a preview never opens/creates a channel
+/// and never advances the student's read position.
+abstract interface class StudentRoomPreviewGateway {
+  Future<ChatMessageUiModel?> latestMessage(
+    String studentId,
+    ActivityRoom room,
+  );
+}
+
 /// Student-owned read adapter. RLS remains authoritative; no schema/service edits.
-class SupabaseStudentActivityGateway implements StudentActivityGateway {
+class SupabaseStudentActivityGateway
+    implements StudentActivityGateway, StudentRoomPreviewGateway {
   SupabaseStudentActivityGateway({SupabaseClient? client, ChatService? chats})
     : _client = client,
       _chats = chats ?? ChatService(client: client);
@@ -104,6 +115,31 @@ class SupabaseStudentActivityGateway implements StudentActivityGateway {
     final result = await query.limit(0).count(CountOption.exact);
     _check(studentId);
     return result.count;
+  }
+
+  @override
+  Future<ChatMessageUiModel?> latestMessage(
+    String studentId,
+    ActivityRoom room,
+  ) async {
+    _check(studentId);
+    final messages = await _chats.getMessages(room.id, limit: 1);
+    _check(studentId);
+    if (messages.isEmpty) return null;
+    final message = messages.last;
+    if (message.channelId != room.id)
+      throw StateError('Message belongs to another conversation.');
+    return ChatMessageUiModel(
+      id: message.id,
+      senderId: message.senderId ?? '',
+      senderAlias: message.senderAlias,
+      text: message.body,
+      sentAt: message.sentAt,
+      delivery: MessageDelivery.delivered,
+      role: message.isStaff
+          ? ChatSenderRole.departmentAdmin
+          : ChatSenderRole.student,
+    );
   }
 
   @override

@@ -60,7 +60,6 @@ class _ReportEvidenceEditorState extends State<ReportEvidenceEditor> {
     final s = CampusStrings.of(context);
     final theme = Theme.of(context);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final attached = vm.reporterLocation != null || vm.capturingLocation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -191,69 +190,6 @@ class _ReportEvidenceEditorState extends State<ReportEvidenceEditor> {
                 ),
             ],
           ),
-        ],
-        if (vm.locationSource != null) ...[
-          if (vm.mediaPicker != null) const SizedBox(height: 6),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: theme.colorScheme.outlineVariant),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  vm.capturingLocation
-                      ? Icons.location_searching
-                      : Icons.location_on_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    s.t(
-                      vm.capturingLocation ? 'gpsCapturing' : 'reportGpsOption',
-                    ),
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
-                  ),
-                ),
-                Switch(
-                  key: ValueKey(
-                    attached ? 'remove-report-gps' : 'capture-report-gps',
-                  ),
-                  value: attached,
-                  thumbColor: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.disabled)) return null;
-                    return states.contains(WidgetState.selected)
-                        ? theme.colorScheme.onPrimary
-                        : Colors.white;
-                  }),
-                  onChanged: vm.submitting || vm.pickingPhotos
-                      ? null
-                      : (value) {
-                          if (value) {
-                            vm.captureLocation();
-                          } else {
-                            vm.removeLocation();
-                          }
-                        },
-                ),
-              ],
-            ),
-          ),
-          if (vm.reporterLocation case final location?)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Tooltip(
-                message:
-                    '${location.latitude.toStringAsFixed(5)}, ${location.longitude.toStringAsFixed(5)}',
-                child: Text(
-                  '${s.t('designGpsAttached')} \u00b7 \u00b1${location.accuracy.round()} m',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ),
         ],
         if (vm.evidenceError case final error?)
           Semantics(

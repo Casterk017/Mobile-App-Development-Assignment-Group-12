@@ -67,26 +67,32 @@ class MyReportsViewModel extends ChangeNotifier {
           .toList()
         ..sort());
 
+  bool _matchesFilters(ReportUiModel r, {bool includeStatus = true}) {
+    if (r.studentId != currentStudentId) return false;
+    final query = _query.trim().toLowerCase();
+    if (query.isNotEmpty &&
+        !('${r.id} ${r.title} ${r.location}'.toLowerCase().contains(query))) {
+      return false;
+    }
+    if (includeStatus && _status != null && r.status != _status) return false;
+    if (_category != null && r.categoryKey != _category) return false;
+    final range = _dateRange;
+    if (range != null) {
+      final local = r.displayDate.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      if (day.isBefore(range.start) || day.isAfter(range.end)) return false;
+    }
+    return true;
+  }
+
+  /// Status chip counts retain date/category/search filters, but not the
+  /// selected status itself, so the other choices never misleadingly show zero.
+  List<ReportUiModel> get statusFilterReports => List.unmodifiable(
+    _reports.where((r) => _matchesFilters(r, includeStatus: false)),
+  );
+
   List<ReportUiModel> get visibleReports {
-    final result = _reports.where((r) {
-      // Defense in depth; backend authorization is still required.
-      if (r.studentId != currentStudentId) return false;
-      if (_query.trim().isNotEmpty &&
-          !('${r.id} ${r.title}'.toLowerCase().contains(
-            _query.trim().toLowerCase(),
-          ))) {
-        return false;
-      }
-      if (_status != null && r.status != _status) return false;
-      if (_category != null && r.categoryKey != _category) return false;
-      final range = _dateRange;
-      if (range != null) {
-        final local = r.displayDate.toLocal();
-        final day = DateTime(local.year, local.month, local.day);
-        if (day.isBefore(range.start) || day.isAfter(range.end)) return false;
-      }
-      return true;
-    }).toList();
+    final result = _reports.where((r) => _matchesFilters(r)).toList();
     result.sort(
       (a, b) => _sort == ReportSort.newest
           ? b.displayDate.compareTo(a.displayDate)

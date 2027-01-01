@@ -27,6 +27,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   bool recoveringPhotos = false;
   bool pickingPhotos = false, capturingLocation = false;
   String? evidenceError;
+  String? locationError;
   int _locationGeneration = 0;
   bool get busy =>
       submitting || pickingPhotos || capturingLocation || recoveringPhotos;
@@ -122,7 +123,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
     final generation = ++_locationGeneration;
     capturingLocation = true;
     reporterLocation = null;
-    evidenceError = null;
+    locationError = null;
     notifyListeners();
     try {
       final location = await locationSource!.capture(
@@ -133,7 +134,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
       reporterLocation = location;
     } catch (error) {
       if (active && generation == _locationGeneration) {
-        evidenceError = error is ReportEvidenceProblem
+        locationError = error is ReportEvidenceProblem
             ? error.messageKey
             : 'gpsUnavailable';
       }
@@ -149,6 +150,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
     if (!active || submitting) return;
     ++_locationGeneration;
     reporterLocation = null;
+    locationError = null;
     capturingLocation = false;
     notifyListeners();
   }
@@ -202,7 +204,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
     if (location != null &&
         DateTime.now().difference(location.capturedAt).abs() >
             const Duration(minutes: 5)) {
-      evidenceError = 'gpsExpired';
+      locationError = 'gpsExpired';
       notifyListeners();
       return false;
     }

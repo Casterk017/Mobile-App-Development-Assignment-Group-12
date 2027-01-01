@@ -97,4 +97,53 @@ void main() {
       throwsA(isA<StateError>()),
     );
   });
+  test('inbox preview reads only the newest authorized message without creating a room', () async {
+    response = jsonEncode([
+      {
+        'id': '00000000-0000-0000-0000-000000000009',
+        'channel_id': room.id,
+        'sender_id': student,
+        'sender_alias_snapshot': 'Student alias',
+        'sender_role_snapshot': 'user',
+        'body': 'My latest message',
+        'sent_at': '2026-12-31T03:17:42.123456Z',
+      },
+    ]);
+    final preview = await gateway.latestMessage(student, room);
+    expect(preview!.text, 'My latest message');
+    expect(preview.senderId, student);
+    expect(preview.sentAt, DateTime.utc(2026, 12, 31, 3, 17, 42, 123, 456));
+    final request = requests.single;
+    expect(request.method, 'GET');
+    expect(request.url.path, endsWith('/chat_messages'));
+    expect(request.url.queryParameters['channel_id'], 'eq.${room.id}');
+    expect(request.url.queryParameters['limit'], '1');
+    expect(
+      request.url.queryParameters['order'],
+      'sent_at.desc.nullslast,id.desc.nullslast',
+    );
+    expect(request.url.queryParameters.containsKey('or'), isFalse);
+  });
+
+  test(
+    'empty preview and account isolation do not issue writes or leak messages',
+    () async {
+      expect(await gateway.latestMessage(student, room), isNull);
+      await expectLater(
+        gateway.latestMessage('another-account', room),
+        throwsStateError,
+      );
+      expect(requests.length, 1);
+      expect(requests.single.method, 'GET');
+      response = jsonEncode([
+        {
+          'id': 'message',
+          'channel_id': 'another-room',
+          'body': 'Private',
+          'sent_at': '2026-12-31T03:17:42Z',
+        },
+      ]);
+      await expectLater(gateway.latestMessage(student, room), throwsStateError);
+    },
+  );
 }

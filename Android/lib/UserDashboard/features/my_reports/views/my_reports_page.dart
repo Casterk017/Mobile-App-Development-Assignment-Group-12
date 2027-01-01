@@ -5,6 +5,7 @@ import '../../../app/locale_controller.dart';
 import '../models/report_ui_model.dart';
 import '../view_models/my_reports_view_model.dart';
 import '../widgets/report_history_card.dart';
+import '../widgets/report_overview.dart';
 import 'report_details_page.dart';
 
 class MyReportsPage extends StatefulWidget {
@@ -19,8 +20,9 @@ class MyReportsPage extends StatefulWidget {
 class _MyReportsPageState extends State<MyReportsPage>
     with AutomaticKeepAliveClientMixin {
   final _scrollController = ScrollController();
-  int _tab = 0;
   final _search = TextEditingController();
+  // Keep the established tab values; History now opens first.
+  int _tab = 1;
   @override
   bool get wantKeepAlive => true;
   @override
@@ -33,6 +35,21 @@ class _MyReportsPageState extends State<MyReportsPage>
   void _clear() {
     _search.clear();
     widget.viewModel.clearFilters();
+  }
+
+  void _selectTab(int value) {
+    setState(() => _tab = value);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  Future<void> _pickDates() async {
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100, 12, 31),
+      initialDateRange: widget.viewModel.dateRange,
+    );
+    if (mounted && range != null) widget.viewModel.setDateRange(range);
   }
 
   Future<void> _filters() => showCampusSheet<void>(
@@ -49,6 +66,7 @@ class _MyReportsPageState extends State<MyReportsPage>
       child: Text(CampusStrings.of(context).t('reportDone')),
     ),
   );
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -57,235 +75,615 @@ class _MyReportsPageState extends State<MyReportsPage>
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final filterButton = OutlinedButton.icon(
-          key: const ValueKey('report-filters'),
-          onPressed: _filters,
-          icon: Badge(
-            key: const ValueKey('active-report-filters'),
-            isLabelVisible: vm.activeFilterCount > 0,
-            label: Text('${vm.activeFilterCount}'),
-            child: const Icon(Icons.tune, size: 18),
-          ),
-          label: Text(s.t('filters')),
+        final visible = vm.visibleReports;
+        final submitted = visible
+            .where((r) => r.submissionState == SubmissionState.submitted)
+            .toList();
+        final attempts = visible
+            .where((r) => r.submissionState != SubmissionState.submitted)
+            .toList();
+        final initialLoading = vm.loading && !vm.hasData;
+        final initialError = vm.hasError && !vm.hasData;
+        Widget pad(Widget child) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: child,
         );
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: _RefreshReports(
-              vm: vm,
-              child: ListView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: ClampingScrollPhysics(),
+        SliverPadding reports(List<ReportUiModel> values) => SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.builder(
+            itemCount: values.length,
+            itemBuilder: (context, index) {
+              final report = values[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ReportHistoryCard(
+                  key: ValueKey(
+                    'history-report-${report.databaseId ?? report.id}',
+                  ),
+                  report: report,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReportDetailsPage(report: report),
+                    ),
+                  ),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StudentHeading(title: s.t('compactReports')),
-                      ),
-                      if (vm.loadReports != null)
-                        IconButton(
-                          key: const ValueKey('refresh-my-reports'),
-                          tooltip: s.t('refresh'),
-                          onPressed: vm.loading ? null : vm.refresh,
-                          icon: const Icon(Icons.refresh, size: 20),
-                        ),
-                    ],
+              );
+            },
+          ),
+        );
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: _RefreshReports(
+                vm: vm,
+                child: CustomScrollView(
+                  key: const ValueKey('my-reports-scroll'),
+                  controller: _scrollController,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: ClampingScrollPhysics(),
                   ),
-                  CampusTabs<int>(
-                    values: const [0, 1],
-                    labels: [s.t('overview'), s.t('history')],
-                    selected: _tab,
-                    onSelected: (value) => setState(() => _tab = value),
-                  ),
-                  const SizedBox(height: 16),
-                  if (vm.offline || (vm.hasError && vm.hasData))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.cloud_off_outlined, size: 20),
-                      title: Text(
-                        s.t(vm.offline ? 'offline' : 'refreshFailed'),
-                      ),
-                      trailing: TextButton(
-                        onPressed: vm.refresh,
-                        child: Text(s.t('retry')),
-                      ),
-                    ),
-                  if (vm.loading && vm.hasData) const LinearProgressIndicator(),
-                  if (_tab == 1) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            key: const ValueKey('report-search'),
-                            controller: _search,
-                            onChanged: vm.setQuery,
-                            decoration: InputDecoration(
-                              hintText: s.t('searchReports'),
-                              prefixIcon: const Icon(Icons.search, size: 20),
-                              suffixIcon: _search.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: s.t('clearSearch'),
-                                      onPressed: () {
-                                        _search.clear();
-                                        vm.setQuery('');
-                                      },
-                                      icon: const Icon(Icons.close, size: 18),
-                                    ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        filterButton,
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: PopupMenuButton<ReportSort>(
-                        key: const ValueKey('history-sort'),
-                        initialValue: vm.sort,
-                        onSelected: vm.setSort,
-                        itemBuilder: (_) => [
-                          for (final sort in ReportSort.values)
-                            PopupMenuItem(
-                              value: sort,
-                              child: Text(
-                                s.t(
-                                  sort == ReportSort.newest
-                                      ? 'newest'
-                                      : 'oldest',
-                                ),
-                              ),
-                            ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.t(
-                                  vm.sort == ReportSort.newest
-                                      ? 'newest'
-                                      : 'oldest',
-                                ),
-                              ),
-                              const Icon(Icons.expand_more, size: 18),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (_tab == 0 &&
-                      MediaQuery.textScalerOf(context).scale(1) > 1.3)
-                    Align(alignment: Alignment.centerLeft, child: filterButton),
-                  if (vm.activeFilterCount > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8, bottom: 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (vm.status case final status?)
-                            InputChip(
-                              label: Text(s.t(status.labelKey)),
-                              onDeleted: () => vm.setStatus(null),
-                            ),
-                          if (vm.category case final category?)
-                            InputChip(
-                              label: Text(s.reportCategory(category)),
-                              onDeleted: () => vm.setCategory(null),
-                            ),
-                          if (vm.dateRange != null)
-                            InputChip(
-                              label: Text(s.t('dateRange')),
-                              onDeleted: () => vm.setDateRange(null),
-                            ),
-                          TextButton(
-                            key: const ValueKey('clear-report-filters'),
-                            onPressed: _clear,
-                            child: Text(s.t('clearFilters')),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  if (vm.loading && !vm.hasData)
-                    CampusLoadingRows(label: s.t('loadReports'))
-                  else if (vm.hasError && !vm.hasData)
-                    StudentStatePanel(
-                      icon: Icons.cloud_off_outlined,
-                      title: s.t('loadError'),
-                      message: s.t('tryAgain'),
-                      action: s.t('retry'),
-                      onAction: vm.loadReports == null ? null : vm.refresh,
-                    )
-                  else ...[
-                    if (_tab == 0) ...[
-                      _ReportOverview(vm: vm),
-                      const SizedBox(height: 12),
-                      if (MediaQuery.textScalerOf(context).scale(1) <= 1.3)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: filterButton,
-                        ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (vm.visibleReports.isEmpty)
-                      StudentStatePanel(
-                        icon: Icons.inbox_outlined,
-                        title: s.t('noReports'),
-                        message: s.t('noReportsBody'),
-                        action: vm.activeFilterCount > 0
-                            ? s.t('clearFilters')
-                            : null,
-                        onAction: vm.activeFilterCount > 0 ? _clear : null,
-                      )
-                    else ...[
-                      if (_tab == 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            s.t('referenceRecentActivity'),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                      CampusPanel(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Column(
+                  slivers: [
+                    SliverToBoxAdapter(child: _ReportsHeader(vm: vm)),
+                    SliverToBoxAdapter(
+                      child: pad(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final report
-                                in (_tab == 0
-                                    ? vm.visibleReports.take(3)
-                                    : vm.visibleReports))
-                              ReportHistoryCard(
-                                report: report,
-                                compact: _tab == 0,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        ReportDetailsPage(report: report),
-                                  ),
+                            const SizedBox(height: 12),
+                            Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: Theme.of(context).colorScheme
+                                    .copyWith(
+                                      surface: Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer,
+                                    ),
+                              ),
+                              child: CampusTabs<int>(
+                                values: const [1, 0],
+                                labels: [s.t('history'), s.t('overview')],
+                                selected: _tab,
+                                onSelected: _selectTab,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (vm.offline || (vm.hasError && vm.hasData))
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                  Icons.cloud_off_outlined,
+                                  size: 20,
+                                ),
+                                title: Text(
+                                  s.t(vm.offline ? 'offline' : 'refreshFailed'),
+                                ),
+                                trailing: TextButton(
+                                  onPressed: vm.refresh,
+                                  child: Text(s.t('retry')),
                                 ),
                               ),
+                            if (vm.loading && vm.hasData)
+                              const LinearProgressIndicator(),
+                            if (_tab == 1) ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      key: const ValueKey('report-search'),
+                                      controller: _search,
+                                      onChanged: vm.setQuery,
+                                      decoration: InputDecoration(
+                                        hintText: s.t('reportsSearchHint'),
+                                        prefixIcon: const Icon(
+                                          Icons.search,
+                                          size: 20,
+                                        ),
+                                        suffixIcon: _search.text.isEmpty
+                                            ? null
+                                            : IconButton(
+                                                tooltip: s.t('clearSearch'),
+                                                onPressed: () {
+                                                  _search.clear();
+                                                  vm.setQuery('');
+                                                },
+                                                icon: const Icon(
+                                                  Icons.close,
+                                                  size: 18,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _filterButton(context),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _StatusFilters(vm: vm),
+                            ] else
+                              _overviewFilters(context),
+                            if (vm.activeFilterCount > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (vm.status case final status?)
+                                      InputChip(
+                                        label: Text(s.t(status.labelKey)),
+                                        onDeleted: () => vm.setStatus(null),
+                                      ),
+                                    if (vm.category case final category?)
+                                      InputChip(
+                                        label: Text(s.reportCategory(category)),
+                                        onDeleted: () => vm.setCategory(null),
+                                      ),
+                                    if (vm.dateRange != null)
+                                      InputChip(
+                                        label: Text(s.t('dateRange')),
+                                        onDeleted: () => vm.setDateRange(null),
+                                      ),
+                                    TextButton(
+                                      key: const ValueKey(
+                                        'clear-report-filters',
+                                      ),
+                                      onPressed: _clear,
+                                      child: Text(s.t('clearFilters')),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (_tab == 1)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 2,
+                                  bottom: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        s.t('reportsYourReports'),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(child: _HistorySort(vm: vm)),
+                                  ],
+                                ),
+                              )
+                            else
+                              const SizedBox(height: 16),
                           ],
                         ),
                       ),
+                    ),
+                    if (initialLoading)
+                      SliverToBoxAdapter(
+                        child: pad(
+                          CampusLoadingRows(label: s.t('loadReports')),
+                        ),
+                      )
+                    else if (initialError)
+                      SliverToBoxAdapter(
+                        child: pad(
+                          StudentStatePanel(
+                            icon: Icons.cloud_off_outlined,
+                            title: s.t('loadError'),
+                            message: s.t('tryAgain'),
+                            action: s.t('retry'),
+                            onAction: vm.loadReports == null
+                                ? null
+                                : vm.refresh,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      if (_tab == 0)
+                        SliverToBoxAdapter(
+                          child: pad(
+                            ReportOverview(
+                              vm: vm,
+                              onHistory: () => _selectTab(1),
+                            ),
+                          ),
+                        ),
+                      if (visible.isEmpty)
+                        SliverToBoxAdapter(
+                          child: pad(
+                            StudentStatePanel(
+                              icon: Icons.inbox_outlined,
+                              title: s.t('noReports'),
+                              message: s.t('noReportsBody'),
+                              action: vm.activeFilterCount > 0
+                                  ? s.t('clearFilters')
+                                  : null,
+                              onAction: vm.activeFilterCount > 0
+                                  ? _clear
+                                  : null,
+                            ),
+                          ),
+                        )
+                      else if (_tab == 1) ...[
+                        reports(submitted),
+                        if (attempts.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: pad(
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  s.t('reportsNotSubmitted'),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                              ),
+                            ),
+                          ),
+                          reports(attempts),
+                        ],
+                      ],
                     ],
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
                   ],
-                ],
+                ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _filterButton(BuildContext context) {
+    final vm = widget.viewModel;
+    return IconButton.outlined(
+      key: const ValueKey('report-filters'),
+      tooltip: CampusStrings.of(context).t('filters'),
+      onPressed: _filters,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer
+            .withValues(alpha: .45),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: Badge(
+        key: const ValueKey('active-report-filters'),
+        isLabelVisible: vm.activeFilterCount > 0,
+        label: Text('${vm.activeFilterCount}'),
+        child: const Icon(Icons.tune, size: 21),
+      ),
+    );
+  }
+
+  Widget _overviewFilters(BuildContext context) {
+    final s = CampusStrings.of(context);
+    final vm = widget.viewModel;
+    final date = PopupMenuButton<int>(
+      key: const ValueKey('overview-date-filter'),
+      tooltip: s.t('dateRange'),
+      onSelected: (value) {
+        if (value == 0) {
+          vm.setDateRange(null);
+        } else {
+          _pickDates();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 0, child: Text(s.t('reportsAllDates'))),
+        PopupMenuItem(value: 1, child: Text(s.t('dateRange'))),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                vm.dateRange == null
+                    ? s.t('reportsAllDates')
+                    : '${s.date(vm.dateRange!.start, time: false)} \u2013 ${s.date(vm.dateRange!.end, time: false)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const Icon(Icons.expand_more, size: 18),
+          ],
+        ),
+      ),
+    );
+    final category = DropdownButtonFormField<String>(
+      key: ValueKey('overview-category-${vm.category}'),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12),
+      initialValue: vm.category ?? 'all',
+      isExpanded: true,
+      decoration: const InputDecoration(
+        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: 'all',
+          child: Text(
+            s.t('reportsAllCategories'),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        for (final category in vm.categories)
+          DropdownMenuItem(
+            value: category,
+            child: Text(
+              s.reportCategory(category),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (value) => vm.setCategory(value == 'all' ? null : value),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+            constraints.maxWidth < 330) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: date),
+                  const SizedBox(width: 8),
+                  _filterButton(context),
+                ],
+              ),
+              const SizedBox(height: 8),
+              category,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: date),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: category),
+            const SizedBox(width: 8),
+            _filterButton(context),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ReportsHeader extends StatelessWidget {
+  const _ReportsHeader({required this.vm});
+  final MyReportsViewModel vm;
+  @override
+  Widget build(BuildContext context) {
+    final s = CampusStrings.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('reports-gradient-header'),
+      constraints: const BoxConstraints(minHeight: 84),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: theme.brightness == Brightness.dark
+              ? const [Color(0xFF07513F), Color(0xFF098B69)]
+              : const [Color(0xFF07513F), Color(0xFF0BA67B)],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
+      child: Row(
+        children: [
+          const Icon(Icons.assignment_outlined, size: 30, color: Colors.white),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              s.t('compactReports'),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (vm.loadReports != null)
+            IconButton(
+              key: const ValueKey('refresh-my-reports'),
+              tooltip: s.t('refresh'),
+              onPressed: vm.loading ? null : vm.refresh,
+              style: IconButton.styleFrom(
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white54,
+              ),
+              icon: const Icon(Icons.refresh, size: 24),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusFilters extends StatelessWidget {
+  const _StatusFilters({required this.vm});
+  final MyReportsViewModel vm;
+  @override
+  Widget build(BuildContext context) {
+    final s = CampusStrings.of(context);
+    final choices = vm.statusFilterReports;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+
+    Widget choice(ReportStatus? status) {
+      final selected = vm.status == status;
+      final accent = status == null
+          ? colors.primary
+          : reportStatusAccent(status);
+      final count = status == null
+          ? choices.length
+          : choices
+                .where(
+                  (r) =>
+                      r.submissionState == SubmissionState.submitted &&
+                      r.status == status,
+                )
+                .length;
+      final background = selected
+          ? colors.primary
+          : status == null
+          ? colors.surface
+          : Color.alphaBlend(
+              accent.withValues(alpha: dark ? .17 : .10),
+              colors.surface,
+            );
+      final foreground = selected ? colors.onPrimary : colors.onSurface;
+      return Semantics(
+        selected: selected,
+        child: TextButton(
+          key: ValueKey('quick-status-${status?.name ?? "all"}'),
+          onPressed: () => vm.setStatus(status),
+          style: TextButton.styleFrom(
+            alignment: AlignmentDirectional.centerStart,
+            foregroundColor: foreground,
+            backgroundColor: background,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(
+                color: selected
+                    ? colors.primary
+                    : accent.withValues(alpha: dark ? .45 : .30),
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              if (status != null) ...[
+                Icon(
+                  Icons.circle,
+                  size: 9,
+                  color: selected ? foreground : accent,
+                ),
+                const SizedBox(width: 7),
+              ],
+              Expanded(
+                child: Text(
+                  s.t(status?.labelKey ?? 'reportFilterAll'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: foreground,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? foreground.withValues(alpha: .14)
+                      : accent.withValues(alpha: dark ? .24 : .13),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$count',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: foreground,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget pair(ReportStatus first, ReportStatus second) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: choice(first)),
+          const SizedBox(width: 8),
+          Expanded(child: choice(second)),
+        ],
+      ),
+    );
+
+    return CampusPanel(
+      key: const ValueKey('report-quick-statuses'),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          choice(null),
+          const SizedBox(height: 8),
+          pair(ReportStatus.pending, ReportStatus.inProgress),
+          const SizedBox(height: 8),
+          pair(ReportStatus.resolved, ReportStatus.rejected),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistorySort extends StatelessWidget {
+  const _HistorySort({required this.vm});
+  final MyReportsViewModel vm;
+  @override
+  Widget build(BuildContext context) {
+    final s = CampusStrings.of(context);
+    return PopupMenuButton<ReportSort>(
+      key: const ValueKey('history-sort'),
+      tooltip: s.t('sort'),
+      initialValue: vm.sort,
+      onSelected: vm.setSort,
+      itemBuilder: (_) => [
+        for (final sort in ReportSort.values)
+          PopupMenuItem(
+            value: sort,
+            child: Text(s.t(sort == ReportSort.newest ? 'newest' : 'oldest')),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                s.t(vm.sort == ReportSort.newest ? 'newest' : 'oldest'),
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+            const Icon(Icons.expand_more, size: 18),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -388,167 +786,6 @@ class _ReportFilters extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         TextButton(onPressed: onClear, child: Text(s.t('clearFilters'))),
-      ],
-    );
-  }
-}
-
-Color _chartColor(ReportStatus status, BuildContext context) {
-  if (Theme.of(context).brightness == Brightness.dark) {
-    return status.displayColor(context);
-  }
-  return switch (status) {
-    ReportStatus.pending => const Color(0xFFF6BC4B),
-    ReportStatus.inProgress => const Color(0xFF3B82D0),
-    ReportStatus.resolved => const Color(0xFF0C785A),
-    ReportStatus.rejected => const Color(0xFFD84A43),
-  };
-}
-
-class _ReportOverview extends StatelessWidget {
-  const _ReportOverview({required this.vm});
-  final MyReportsViewModel vm;
-  @override
-  Widget build(BuildContext context) {
-    final s = CampusStrings.of(context);
-    final theme = Theme.of(context);
-    final total = vm.submittedReports.length;
-    final rate = vm.resolutionPercentage;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CampusHero(
-          key: const ValueKey('report-submission-summary'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              const Icon(Icons.description_outlined, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '$total ${s.t('referenceSubmitted')}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final scale = MediaQuery.textScalerOf(context).scale(1);
-            final columns = scale > 1.3
-                ? 1
-                : constraints.maxWidth >= 600
-                ? 4
-                : constraints.maxWidth >= 260
-                ? 2
-                : 1;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final status in ReportStatus.values)
-                  SizedBox(
-                    width:
-                        (constraints.maxWidth - (columns - 1) * 10) / columns,
-                    child: CampusPanel(
-                      key: ValueKey('status-summary-${status.name}'),
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: status.backgroundColor(context),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              switch (status) {
-                                ReportStatus.pending => Icons.schedule_outlined,
-                                ReportStatus.inProgress =>
-                                  Icons.autorenew_outlined,
-                                ReportStatus.resolved =>
-                                  Icons.check_circle_outline,
-                                ReportStatus.rejected => Icons.error_outline,
-                              },
-                              size: 19,
-                              color: status.displayColor(context),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.t(status.labelKey),
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${vm.count(status)}',
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(fontSize: 23),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-        Semantics(
-          label: s.t('statusBreakdown'),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              height: 10,
-              child: total == 0
-                  ? ColoredBox(color: theme.colorScheme.outlineVariant)
-                  : Row(
-                      children: [
-                        for (final status in ReportStatus.values)
-                          if (vm.count(status) > 0)
-                            Expanded(
-                              flex: vm.count(status),
-                              child: ColoredBox(
-                                color: _chartColor(status, context),
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                      ],
-                    ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Tooltip(
-          message: s.t('resolutionFormula'),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  s.t('resolution'),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              Text(
-                rate == null ? '?' : '${rate.toStringAsFixed(0)}%',
-                style: theme.textTheme.titleSmall,
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

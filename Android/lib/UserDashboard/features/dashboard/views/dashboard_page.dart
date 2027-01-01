@@ -95,7 +95,6 @@ class DashboardPage extends StatelessWidget {
               ? const [headerStart, Color(0xFF098B69)]
               : const [headerStart, Color(0xFF0BA67B)],
         ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
@@ -345,7 +344,7 @@ class DashboardPage extends StatelessWidget {
 
 enum _HomePart { map, header, emergency }
 
-/// Paint the map first, extending 26px behind the header's rounded corners.
+/// Paint the map first, extending slightly beneath the solid header.
 /// Measure the actual header so long names and larger text stay supported.
 class _HomeLayoutDelegate extends MultiChildLayoutDelegate {
   @override
