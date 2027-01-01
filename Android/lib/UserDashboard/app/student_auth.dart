@@ -21,7 +21,9 @@ abstract class StudentAuthGateway {
   Stream<void> get signedOut;
 }
 
-Future<StudentAuthGateway> connectStudentAuth() async {
+Future<StudentAuthGateway> connectStudentAuth({
+  OfflineCacheService? cache,
+}) async {
   await dotenv.load(fileName: '.env');
   final url = dotenv.env['SUPABASE_URL']?.trim() ?? '';
   final key =
@@ -33,7 +35,7 @@ Future<StudentAuthGateway> connectStudentAuth() async {
     throw const StudentAuthProblem('authSetupRequired');
   }
   await DatabaseConfig.initializeWithCredentials(url: url, anonKey: key);
-  return SupabaseStudentAuthGateway();
+  return SupabaseStudentAuthGateway(cache: cache);
 }
 
 /// Prevent accidentally shipping a server key in the mobile authentication flow.
@@ -51,12 +53,31 @@ bool isPublicStudentKey(String key) {
   }
 }
 
-class SupabaseStudentAuthGateway implements StudentAuthGateway {
-  SupabaseStudentAuthGateway({AuthService? service})
+abstract interface class StudentProfileCacheState {
+  CachedResult<CachedProfileSnapshot>? cachedProfileFor(String studentId);
+}
+
+class SupabaseStudentAuthGateway
+    implements StudentAuthGateway, StudentProfileCacheState {
+  SupabaseStudentAuthGateway({AuthService? service, this.cache})
     : _service = service ?? AuthService();
   final AuthService _service;
+  final OfflineCacheService? cache;
+  CachedResult<CachedProfileSnapshot>? _restored;
+  @override
+  CachedResult<CachedProfileSnapshot>? cachedProfileFor(String studentId) =>
+      _restored?.data.profile.id == studentId ? _restored : null;
   @override
   Future<ProfileModel?> restore() async {
+    final id = _service.currentUser?.id;
+    if (id != null && cache != null) {
+      final saved = await cache!.getProfileAndRanks(id);
+      if (_service.currentUser?.id != id || saved.data.profile.id != id) {
+        throw StateError('Restored profile account changed.');
+      }
+      _restored = saved;
+      return saved.data.profile;
+    }
     final profile = await _service.getCurrentProfile();
     if (profile == null && _service.currentUser != null) {
       throw const StudentAuthProblem('authProfileMissing');
@@ -67,7 +88,14 @@ class SupabaseStudentAuthGateway implements StudentAuthGateway {
   @override
   Future<ProfileModel> signIn(String email, String password) async {
     try {
-      return await _service.signIn(email: email, password: password);
+      final profile = await _service.signIn(email: email, password: password);
+      _restored = null;
+      if (cache != null) {
+        try {
+          await cache!.updateCachedStudentProfile(profile);
+        } catch (_) {}
+      }
+      return profile;
     } catch (_) {
       // Do not retain a session when profile loading failed after authentication.
       try {

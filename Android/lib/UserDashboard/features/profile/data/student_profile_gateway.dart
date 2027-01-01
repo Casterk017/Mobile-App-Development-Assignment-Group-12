@@ -6,9 +6,10 @@ abstract class StudentProfileGateway {
 }
 
 class SupabaseStudentProfileGateway implements StudentProfileGateway {
-  SupabaseStudentProfileGateway({AuthService? service})
+  SupabaseStudentProfileGateway({AuthService? service, this.cache})
     : _service = service ?? AuthService();
   final AuthService _service;
+  final OfflineCacheService? cache;
   @override
   Future<ProfileModel> saveName(String studentId, String displayName) async {
     final name = displayName.trim();
@@ -21,6 +22,11 @@ class SupabaseStudentProfileGateway implements StudentProfileGateway {
     final saved = await _service.updateMyProfile(displayName: name);
     if (saved.id != studentId || saved.role != UserRole.user) {
       throw StateError('Profile did not match this student.');
+    }
+    if (cache != null) {
+      try {
+        await cache!.updateCachedStudentProfile(saved);
+      } catch (_) {}
     }
     return saved;
   }

@@ -5,6 +5,7 @@ import '../../../../UserDashboard/app/locale_controller.dart';
 import '../../../../UserDashboard/app/app_theme.dart';
 import '../navigation/map_external_bridges.dart';
 import 'pin_reports_dialog.dart';
+import 'campus_location_image.dart';
 
 class PinDetailsSheet extends StatelessWidget {
   const PinDetailsSheet({
@@ -13,9 +14,10 @@ class PinDetailsSheet extends StatelessWidget {
     required this.reportCount,
     required this.reports,
     this.showActions = true,
+    this.reportsAvailable = true,
   });
   final BlockPinModel pin;
-  final bool showActions;
+  final bool showActions, reportsAvailable;
   final int reportCount;
   final List<PinReportSummary> reports;
   @override
@@ -65,15 +67,10 @@ class PinDetailsSheet extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    pin.imageUrls[index],
+                  child: CampusLocationImage(
+                    url: pin.imageUrls[index],
                     width: 240,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 240,
-                      color: theme.colorScheme.surfaceContainerLow,
-                      child: const Icon(Icons.broken_image_outlined),
-                    ),
+                    semanticLabel: pin.blockName,
                   ),
                 ),
               ),
@@ -85,24 +82,25 @@ class PinDetailsSheet extends StatelessWidget {
           ],
           if (showActions) ...[
             const SizedBox(height: 20),
-            OutlinedButton.icon(
-              key: const ValueKey('view-place-reports'),
-              icon: const Icon(Icons.list_alt_outlined, size: 20),
-              label: Text('${s.t('mapShowReports')} ($reportCount)'),
-              onPressed: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                showCampusSheet<void>(
-                  context: navigator.context,
-                  title: '${s.t('reports')} ($reportCount)',
-                  child: PinReportsDialog(reports: reports),
-                  footer: FilledButton(
-                    onPressed: () => navigator.pop(),
-                    child: Text(s.t('close')),
-                  ),
-                );
-              },
-            ),
+            if (reportsAvailable)
+              OutlinedButton.icon(
+                key: const ValueKey('view-place-reports'),
+                icon: const Icon(Icons.list_alt_outlined, size: 20),
+                label: Text('${s.t('mapShowReports')} ($reportCount)'),
+                onPressed: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  showCampusSheet<void>(
+                    context: navigator.context,
+                    title: '${s.t('reports')} ($reportCount)',
+                    child: PinReportsDialog(reports: reports),
+                    footer: FilledButton(
+                      onPressed: () => navigator.pop(),
+                      child: Text(s.t('close')),
+                    ),
+                  );
+                },
+              ),
             const SizedBox(height: 10),
             FilledButton.icon(
               key: const ValueKey('map-report-here'),

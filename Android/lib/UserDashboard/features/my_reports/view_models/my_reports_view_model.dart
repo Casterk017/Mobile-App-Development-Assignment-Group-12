@@ -1,3 +1,5 @@
+import '../../../app/student_read_status.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -13,18 +15,24 @@ class MyReportsViewModel extends ChangeNotifier {
     required List<ReportUiModel> reports,
     this.loadReports,
     DateTime? lastUpdated,
-    this.offline = false,
+    bool offline = false,
+    this.readStatus,
     bool initialLoading = false,
     bool initialError = false,
-  }) : _lastUpdated = lastUpdated,
+  }) : _offline = offline,
+       _lastUpdated = lastUpdated,
        _reports = List.of(reports),
        _loading = initialLoading,
        _hasError = initialError;
 
   final String currentStudentId;
   DateTime? _lastUpdated;
-  DateTime? get lastUpdated => _lastUpdated;
-  final bool offline;
+  DateTime? get lastUpdated => readStatus?.call().syncedAt ?? _lastUpdated;
+  final bool _offline;
+  final StudentReadStatus Function()? readStatus;
+  bool get offline => readStatus?.call().offline ?? _offline;
+  bool get partialOfflineHistory =>
+      offline && (readStatus?.call().partial ?? false);
   final Future<List<ReportUiModel>> Function()? loadReports;
   List<ReportUiModel> _reports;
   bool _loading;

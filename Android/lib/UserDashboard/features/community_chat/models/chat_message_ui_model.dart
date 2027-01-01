@@ -1,4 +1,11 @@
-enum MessageDelivery { demoLocal, delivered }
+enum MessageDelivery {
+  demoLocal,
+  delivered,
+  queued,
+  sending,
+  needsCheck,
+  failed,
+}
 
 enum ChatSenderRole { student, departmentAdmin }
 
@@ -24,7 +31,14 @@ class ChatMessageUiModel {
 }
 
 class ChatMessagePage {
-  const ChatMessagePage({required this.messages, required this.hasOlder});
+  const ChatMessagePage({
+    required this.messages,
+    required this.hasOlder,
+    this.offline = false,
+    this.syncedAt,
+  });
+  final bool offline;
+  final DateTime? syncedAt;
   final List<ChatMessageUiModel> messages;
   final bool hasOlder;
 }

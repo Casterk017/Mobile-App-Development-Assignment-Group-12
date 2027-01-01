@@ -1,3 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'campus_location_image_cache.dart';
+
 import '../../../../Database/database.dart';
 import 'models.dart';
 
@@ -6,22 +12,37 @@ class CampusMapSnapshot {
     required this.pins,
     required this.reports,
     required this.bounds,
+    this.offline = false,
+    this.syncedAt,
+    this.reportsAvailable = true,
   });
   final List<BlockPinModel> pins;
   final List<PinReportSummary> reports;
   final CampusBoundsModel bounds;
+  final bool offline, reportsAvailable;
+  final DateTime? syncedAt;
 }
 
-/// Signed-in reads only. The legacy sample source/cache is deliberately unused:
-/// its report rows are not separated by account and must never be a live fallback.
+/// Signed-in reads with shared-reference cache only. Personal report summaries
+/// are never replaced with the legacy sample map cache.
 class CampusMapRepository {
   CampusMapRepository({
     PinService? service,
     String Function()? currentStudentId,
-  }) : _service = service ?? PinService(),
+    OfflineCacheService? cache,
+  }) : _cache =
+           cache ??
+           (service == null &&
+                   !kIsWeb &&
+                   (defaultTargetPlatform == TargetPlatform.android ||
+                       defaultTargetPlatform == TargetPlatform.iOS)
+               ? OfflineCacheService()
+               : null),
+       _service = service ?? PinService(),
        _currentStudentId =
            currentStudentId ?? DatabaseConfig.requireCurrentUserId;
   final PinService _service;
+  final OfflineCacheService? _cache;
   final String Function() _currentStudentId;
 
   Future<CampusMapSnapshot> load() async {
@@ -29,10 +50,42 @@ class CampusMapRepository {
     if (studentId.isEmpty) {
       throw StateError('Map requires a signed-in student.');
     }
+    var offline = false;
+    var reportsAvailable = true;
+    DateTime? syncedAt;
+    Future<List<PresetPinRecord>> pinsRead() async {
+      if (_cache == null) return _service.getPresetPins();
+      final saved = await _cache.getPresetPins();
+      offline = offline || saved.isFromCache;
+      syncedAt = saved.syncedAt;
+      return saved.data;
+    }
+
+    Future<CampusBoundsModel> boundsRead() async {
+      if (_cache == null) return _service.getCampusBounds();
+      final saved = await _cache.getCampusBounds();
+      offline = offline || saved.isFromCache;
+      return saved.data;
+    }
+
+    Future<List<PinReportSummaryRecord>> summariesRead() async {
+      try {
+        return await _service.getPinReportSummaries().timeout(
+          const Duration(seconds: 8),
+        );
+      } catch (error) {
+        if (_cache == null || !OfflineCacheService.isOfflineNetworkError(error))
+          rethrow;
+        offline = true;
+        reportsAvailable = false;
+        return const [];
+      }
+    }
+
     final results = await Future.wait<Object>([
-      _service.getPresetPins(),
-      _service.getPinReportSummaries(),
-      _service.getCampusBounds(),
+      pinsRead(),
+      summariesRead(),
+      boundsRead(),
     ]).timeout(const Duration(seconds: 20));
     if (studentId.isEmpty || _currentStudentId() != studentId) {
       throw StateError('Map session changed.');
@@ -40,6 +93,13 @@ class CampusMapRepository {
     final pins = results[0] as List<PresetPinRecord>;
     final reports = results[1] as List<PinReportSummaryRecord>;
     final bounds = results[2] as CampusBoundsModel;
+    if (!offline && CampusLocationImageCache.supported) {
+      unawaited(
+        CampusLocationImageCache.instance.prefetch(
+          pins.expand((p) => p.imageUrls),
+        ),
+      );
+    }
     if (![
           bounds.minLat,
           bounds.maxLat,
@@ -63,6 +123,9 @@ class CampusMapRepository {
     final ids = pins.map((p) => p.id).toSet();
     return CampusMapSnapshot(
       bounds: bounds,
+      offline: offline,
+      syncedAt: syncedAt,
+      reportsAvailable: reportsAvailable,
       pins: List.unmodifiable(
         pins.map(
           (p) => BlockPinModel(

@@ -13,12 +13,27 @@ class ChatMessageBubble extends StatelessWidget {
     required this.onReport,
     this.grouped = false,
     this.onBlock,
+    this.onRetry,
+    this.onRemove,
   });
   final ChatMessageUiModel message;
   final bool isMine;
   final bool grouped;
   final VoidCallback onReport;
-  final VoidCallback? onBlock;
+  final VoidCallback? onBlock, onRetry, onRemove;
+  bool get _pending =>
+      message.delivery != MessageDelivery.delivered &&
+      message.delivery != MessageDelivery.demoLocal;
+  bool get _canRetry =>
+      message.delivery == MessageDelivery.needsCheck ||
+      message.delivery == MessageDelivery.failed;
+  String get _status => switch (message.delivery) {
+    MessageDelivery.queued => 'chatQueued',
+    MessageDelivery.sending => 'chatSending',
+    MessageDelivery.needsCheck => 'chatNeedsCheck',
+    MessageDelivery.failed => 'chatFailed',
+    _ => '',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +103,14 @@ class ChatMessageBubble extends StatelessWidget {
         Semantics(
           onLongPress: () => _showMessageActions(context),
           customSemanticsActions: {
-            CustomSemanticsAction(label: s.t('reportMessage')): onReport,
+            if (!_pending)
+              CustomSemanticsAction(label: s.t('reportMessage')): onReport,
+            if (_pending && _canRetry && onRetry != null)
+              CustomSemanticsAction(label: s.t('retry')): onRetry!,
+            if (_pending &&
+                message.delivery != MessageDelivery.sending &&
+                onRemove != null)
+              CustomSemanticsAction(label: s.t('chatRemoveQueued')): onRemove!,
             if (!isMine && onBlock != null)
               CustomSemanticsAction(label: s.t('blockSender')): onBlock!,
           },
@@ -135,13 +157,14 @@ class ChatMessageBubble extends StatelessWidget {
                           AdaptiveTextSelectionToolbar.buttonItems(
                             anchors: editable.contextMenuAnchors,
                             buttonItems: [
-                              ContextMenuButtonItem(
-                                label: s.t('reportMessage'),
-                                onPressed: () {
-                                  _dismissSelection(editable);
-                                  onReport();
-                                },
-                              ),
+                              if (!_pending)
+                                ContextMenuButtonItem(
+                                  label: s.t('reportMessage'),
+                                  onPressed: () {
+                                    _dismissSelection(editable);
+                                    onReport();
+                                  },
+                                ),
                               if (!isMine && onBlock != null)
                                 ContextMenuButtonItem(
                                   label: s.t('blockSender'),
@@ -161,10 +184,30 @@ class ChatMessageBubble extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 5,
                     children: [
+                      if (isMine && _pending) ...[
+                        Icon(
+                          message.delivery == MessageDelivery.queued
+                              ? Icons.schedule
+                              : message.delivery == MessageDelivery.sending
+                              ? Icons.cloud_upload_outlined
+                              : Icons.error_outline,
+                          size: 13,
+                          color: metadata,
+                        ),
+                        Text(
+                          s.t(_status),
+                          key: ValueKey('chat-delivery-${message.id}'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 10,
+                            color: metadata,
+                          ),
+                        ),
+                      ],
                       Text(
                         MaterialLocalizations.of(context).formatTimeOfDay(
                           TimeOfDay.fromDateTime(message.sentAt.toLocal()),
@@ -257,14 +300,35 @@ class ChatMessageBubble extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: Text(s.t('reportMessage')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                onReport();
-              },
-            ),
+            if (_pending && _canRetry && onRetry != null)
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: Text(s.t('retry')),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onRetry!();
+                },
+              ),
+            if (_pending &&
+                message.delivery != MessageDelivery.sending &&
+                onRemove != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(s.t('chatRemoveQueued')),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onRemove!();
+                },
+              ),
+            if (!_pending)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(s.t('reportMessage')),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onReport();
+                },
+              ),
             if (!isMine && onBlock != null)
               ListTile(
                 leading: const Icon(Icons.block_outlined),

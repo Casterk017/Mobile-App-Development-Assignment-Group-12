@@ -241,7 +241,16 @@ void main() {
       final header = tester.getRect(
         find.byKey(const ValueKey('home-gradient-header')),
       );
-      expect(header.bottom - canvas.top, closeTo(26, .01));
+      final profile = tester.getRect(
+        find.byKey(const ValueKey('home-profile-section')),
+      );
+      expect(profile.top, greaterThanOrEqualTo(header.bottom));
+      expect(profile.height, lessThanOrEqualTo(64));
+      expect(canvas.top, greaterThanOrEqualTo(profile.bottom));
+      expect(
+        tester.widget(find.byKey(const ValueKey('get-help'))),
+        isA<OutlinedButton>(),
+      );
       expect(canvas.bottom, lessThanOrEqualTo(emergency.top));
       expect(emergency.bottom, lessThanOrEqualTo(844));
       await press(tester, 'student-notifications');

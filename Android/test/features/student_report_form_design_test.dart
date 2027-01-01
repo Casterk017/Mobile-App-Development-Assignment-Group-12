@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -12,6 +14,13 @@ import 'student_completion_test.dart' show Picker, Gps;
 import 'student_chat_ui_test.dart' show tapKey;
 import 'student_report_submission_test.dart' show FakeSubmission, fill;
 import 'student_ui_test.dart' show capturePreview;
+
+class DelayedCategories extends FakeSubmission {
+  final ready = Completer<List<ReportCategoryOption>>();
+  @override
+  Future<List<ReportCategoryOption>> categories(String studentId) =>
+      ready.future;
+}
 
 void main() {
   setUpAll(() async {
@@ -28,6 +37,57 @@ void main() {
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
+  testWidgets(
+    'category loading stays inside its field and retains the draft without a layout jump',
+    (tester) async {
+      final gateway = DelayedCategories();
+      final vm = ReportSubmissionViewModel(
+        studentId: 'account-a',
+        gateway: gateway,
+        sessionActive: () => true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: campusTheme(),
+          localizationsDelegates: const [CampusStrings.delegate],
+          home: ReportSubmissionPage(viewModel: vm),
+        ),
+      );
+      await tester.pump();
+      final field = find.byType(DropdownButtonFormField<String>);
+      final loading = find.byKey(const ValueKey('report-category-loading'));
+      final fieldRect = tester.getRect(field);
+      expect(fieldRect.contains(tester.getCenter(loading)), isTrue);
+      expect(
+        find.descendant(
+          of: loading,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('submit-report')))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('report-title-input')),
+        'Retain my title',
+      );
+      gateway.ready.complete(const [
+        ReportCategoryOption('lighting', 'Lighting issue'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(loading, findsNothing);
+      expect(find.text('Retain my title'), findsOneWidget);
+      expect(tester.getSize(field).height, closeTo(fieldRect.height, .1));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final brightness in Brightness.values) {
     for (final language in ['en', 'ms', 'zh']) {
       testWidgets(

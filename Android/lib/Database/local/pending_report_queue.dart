@@ -46,8 +46,7 @@ class PendingReportQueue {
     List<ReportAttachmentUpload> attachments = const [],
   }) async {
     final now = _clock().toUtc();
-    final localId =
-        'pending-${now.microsecondsSinceEpoch}-${_localSequence++}';
+    final localId = 'pending-${now.microsecondsSinceEpoch}-${_localSequence++}';
     final persistedPhotos = <QueuedPhotoAttachment>[];
 
     try {
@@ -158,16 +157,37 @@ class PendingReportQueue {
 
   /// Resets rows left in `syncing` (e.g. after an unexpected app kill) back to
   /// `queued` so the next flush picks them up cleanly.
-  Future<void> resetStuckSyncing(String reporterId) async {
+  Future<void> resetStuckSyncing(
+    String reporterId, {
+    bool requireReview = false,
+  }) async {
+    final db = await _database.open();
+    await db.update(
+      'pending_reports',
+      {
+        'sync_status': requireReview
+            ? PendingReportSyncStatus.failed.value
+            : PendingReportSyncStatus.queued.value,
+        if (requireReview) 'last_error': 'submission_uncertain:app_interrupted',
+        'updated_at': _clock().toUtc().toIso8601String(),
+      },
+      where: 'reporter_id = ? AND sync_status = ?',
+      whereArgs: [reporterId, PendingReportSyncStatus.syncing.value],
+    );
+  }
+
+  /// Explicit user action only, after checking history or correcting a known error.
+  Future<void> retryAfterReview(String localId, String reporterId) async {
     final db = await _database.open();
     await db.update(
       'pending_reports',
       {
         'sync_status': PendingReportSyncStatus.queued.value,
+        'last_error': null,
         'updated_at': _clock().toUtc().toIso8601String(),
       },
-      where: 'reporter_id = ? AND sync_status = ?',
-      whereArgs: [reporterId, PendingReportSyncStatus.syncing.value],
+      where: 'local_id = ? AND reporter_id = ? AND sync_status != ?',
+      whereArgs: [localId, reporterId, PendingReportSyncStatus.syncing.value],
     );
   }
 

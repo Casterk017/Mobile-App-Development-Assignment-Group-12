@@ -101,6 +101,7 @@ class _CampusMapScreenState extends State<CampusMapScreen>
             child: PinDetailsSheet(
               pin: pins.first,
               reportCount: reports.length,
+              reportsAvailable: _controller.reportsAvailable,
               reports: reports,
             ),
           );

@@ -1,7 +1,15 @@
+import 'features/community_chat/data/queued_student_chat_gateway.dart';
+import 'features/community_chat/data/student_chat_outbox.dart';
+import 'features/community_chat/data/student_chat_outbox_store.dart';
+import 'features/community_chat/data/supabase_chat_outbox_transport.dart';
+
 // Keep the team's established module entry filename.
 // ignore_for_file: file_names
 
 import 'dart:async';
+
+import 'app/student_read_status.dart';
+import 'app/student_offline.dart';
 
 import 'features/notifications/data/student_activity_gateway.dart';
 
@@ -38,6 +46,7 @@ import 'features/community_chat/data/student_chat_gateway.dart';
 import 'features/community_chat/view_models/student_chat_session.dart';
 import 'features/my_reports/data/student_reports_gateway.dart';
 import 'features/leaderboard/data/student_leaderboard_gateway.dart';
+import 'features/leaderboard/data/student_leaderboard_cache.dart';
 import 'features/sign_in/views/sign_up_page.dart';
 import 'app/locale_controller.dart';
 import 'app/student_shell.dart';
@@ -69,29 +78,58 @@ Future<void> main() async {
     // Preference storage is optional; failure must not prevent app startup.
     debugPrint('CampusSafe preferences could not be restored.');
   }
+  final offlineServices =
+      !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+      ? StudentOfflineServices.device()
+      : null;
+  final offlineCache = offlineServices?.cache;
   StudentAuthGateway? auth;
   try {
-    auth = await connectStudentAuth();
+    auth = await connectStudentAuth(cache: offlineCache);
   } catch (_) {
     debugPrint('CampusSafe sign-in could not be initialized.');
   }
   runApp(
     MyApp(
       preferences: preferences,
+      offlineServices: offlineServices,
       initialPreferences: initial,
       auth: auth,
-      reportsGateway: SupabaseStudentReportsGateway(),
-      leaderboardGateway: SupabaseStudentLeaderboardGateway(),
-      chatGateway: SupabaseStudentChatGateway(),
+      reportsGateway: SupabaseStudentReportsGateway(cache: offlineCache),
+      leaderboardGateway: SupabaseStudentLeaderboardGateway(
+        cache: offlineCache,
+        savedLeaderboard: offlineServices == null
+            ? null
+            : StudentLeaderboardCache.device(),
+      ),
+      chatGateway: offlineServices == null
+          ? SupabaseStudentChatGateway(cache: offlineCache)
+          : QueuedStudentChatGateway(
+              delegate: SupabaseStudentChatGateway(cache: offlineCache),
+              outbox: StudentChatOutbox(
+                store: StudentChatOutboxStore(),
+                transport: SupabaseChatOutboxTransport(),
+                currentUserId: offlineServices.currentUserId,
+                onlineProbe: offlineServices.sync.onlineProbe!,
+                foreground: () =>
+                    WidgetsBinding.instance.lifecycleState == null ||
+                    WidgetsBinding.instance.lifecycleState ==
+                        AppLifecycleState.resumed,
+              ),
+            ),
       activityGateway: SupabaseStudentActivityGateway(),
-      profileGateway: SupabaseStudentProfileGateway(),
-      avatarGateway: SupabaseStudentAvatarGateway(),
+      profileGateway: SupabaseStudentProfileGateway(cache: offlineCache),
+      avatarGateway: SupabaseStudentAvatarGateway(cache: offlineCache),
       avatarPicker: DeviceStudentAvatarPicker(),
       recoveryGateway: auth == null ? null : SupabaseStudentRecoveryGateway(),
       campusMapOpener: CampusMapEntry.openMap,
       homeLocation: HomeLocationController.device(),
       helpContacts: officialCampusContacts(),
-      submissionGateway: SupabaseStudentReportSubmissionGateway(),
+      submissionGateway: SupabaseStudentReportSubmissionGateway(
+        offlineServices: offlineServices,
+      ),
       attachmentGateway: SupabaseStudentAttachmentGateway(),
       reportMediaPicker: DeviceReportMediaPicker(),
       reportLocationSource: DeviceReportLocationSource(),
@@ -105,6 +143,7 @@ class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     this.preferences,
+    this.offlineServices,
     this.auth,
     this.reportsGateway,
     this.leaderboardGateway,
@@ -127,6 +166,7 @@ class MyApp extends StatefulWidget {
     this.initialPreferences = const StudentPreferenceSnapshot(),
   });
   final HomeLocationController? homeLocation;
+  final StudentOfflineServices? offlineServices;
   final StudentPreferences? preferences;
   final StudentAuthGateway? auth;
   final StudentReportsGateway? reportsGateway;
@@ -238,6 +278,25 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ? null
         : _auth!.profile;
     if (account?.id != _accountUi?.id) {
+      final previousId = _accountUi?.id;
+      if (previousId != null &&
+          _auth!.profile?.id != previousId &&
+          widget.leaderboardGateway is StudentLeaderboardCacheLifecycle) {
+        unawaited(
+          (widget.leaderboardGateway as StudentLeaderboardCacheLifecycle)
+              .clearCached(previousId)
+              .catchError((Object _) {}),
+        );
+      }
+      if (previousId != null &&
+          _auth!.profile?.id != previousId &&
+          widget.chatGateway is QueuedStudentChatGateway) {
+        unawaited(
+          (widget.chatGateway as QueuedStudentChatGateway).outbox
+              .clear(previousId)
+              .catchError((Object _) {}),
+        );
+      }
       ++_profileRevision;
       _avatarOperation = null;
       _accountUi?.dispose();
@@ -247,6 +306,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               account.id,
               account.publicAlias,
               reportsGateway: widget.reportsGateway,
+              offlineServices: widget.offlineServices,
               leaderboardGateway: widget.leaderboardGateway,
               chatGateway: widget.chatGateway,
             );
@@ -277,7 +337,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               displayName: account.displayName,
               studentId: account.id,
               email: account.email,
-              avatarUrl: account.avatarUrl,
+              avatarUrl: _restoredAvatar(account.id, account.avatarUrl),
             );
       _displayName = _profile.displayName;
       if (account != null) unawaited(_restoreAccountPreferences(account.id));
@@ -288,6 +348,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       });
     }
     setState(() {});
+  }
+
+  String? _restoredAvatar(String id, String? remoteUrl) {
+    final gateway = widget.auth;
+    if (gateway is StudentProfileCacheState) {
+      final saved = (gateway as StudentProfileCacheState).cachedProfileFor(id);
+      if (saved?.isFromCache == true && saved!.data.avatarLocalPath != null) {
+        return Uri.file(saved.data.avatarLocalPath!).toString();
+      }
+    }
+    return remoteUrl;
   }
 
   StudentPreferences _preferencesFor(String id) =>
@@ -429,6 +500,90 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _signOut() async {
+    final account = _accountUi;
+    final outbox = account?.outbox;
+    final chatQueue = widget.chatGateway is QueuedStudentChatGateway
+        ? (widget.chatGateway as QueuedStudentChatGateway).outbox
+        : null;
+    if (outbox != null) {
+      if ((chatQueue?.busy ?? false) ||
+          outbox.busy ||
+          outbox.services.sync.isFlushing(account!.id)) {
+        final context = _navigator.currentContext;
+        if (context != null)
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(CampusStrings.of(context).t('offlineWaitForSync')),
+            ),
+          );
+        return;
+      }
+      outbox.pause();
+      chatQueue?.pause();
+      try {
+        await outbox.reload();
+        await chatQueue?.reload();
+        if (!mounted || _accountUi != account) return;
+        if (outbox.hasError || (chatQueue?.storageError ?? false)) {
+          outbox.resume();
+          chatQueue?.resume();
+          throw StateError('Outbox could not be checked.');
+        }
+        final queuedChatCount = chatQueue?.pendingCount ?? 0;
+        if (outbox.drafts.isNotEmpty || queuedChatCount > 0) {
+          final context = _navigator.currentContext!;
+          final s = CampusStrings.of(context);
+          final discard = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(
+                s.t(
+                  queuedChatCount > 0
+                      ? 'chatQueueSignOutTitle'
+                      : 'offlineSignOutTitle',
+                ),
+              ),
+              content: Text(
+                [
+                  if (outbox.drafts.isNotEmpty)
+                    '${outbox.drafts.length} ${s.t('offlineSignOutBody')}',
+                  if (queuedChatCount > 0)
+                    '$queuedChatCount ${s.t('chatQueueSignOutBody')}',
+                ].join('\n\n'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(s.t('cancel')),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(s.t('signOut')),
+                ),
+              ],
+            ),
+          );
+          if (discard != true) {
+            outbox.resume();
+            chatQueue?.resume();
+            return;
+          }
+        }
+        if (!mounted || _accountUi != account) return;
+        await _auth!.signOut();
+      } catch (_) {
+        if (_accountUi == account) {
+          outbox.resume();
+          chatQueue?.resume();
+        }
+        rethrow;
+      }
+    } else {
+      await _auth!.signOut();
+    }
+  }
+
   Future<void> _openReport([MapReportLocation? location]) async {
     final account = _accountUi;
     final gateway = widget.submissionGateway;
@@ -524,6 +679,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       account.shellKey.currentState?.showMyReports();
     } finally {
       if (_reportRouteAccount == account) _reportRouteAccount = null;
+      if (active()) unawaited(account.outbox?.reload());
     }
   }
 
@@ -563,12 +719,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _accountUi?.outbox?.resume();
       _accountUi?.chatSession?.resumeLive();
       _accountUi?.startReportUpdates(widget.reportsGateway);
       _accountUi?.reportDataChanged();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      _accountUi?.outbox?.pause();
       _accountUi?.chatSession?.pauseLive();
       _accountUi?.stopReportUpdates();
     }
@@ -706,6 +864,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           : StudentShell(
               key: _accountUi?.shellKey ?? const ValueKey('preview'),
               dataConnected: _accountUi == null,
+              outbox: _accountUi?.outbox,
               reportsConnected:
                   _accountUi == null || widget.reportsGateway != null,
               chatSession: _accountUi?.chatSession,
@@ -740,7 +899,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               helpContacts: widget.helpContacts,
               username: _displayName,
               onNameChanged: _saveName,
-              onSignOut: _accountUi == null ? _closePreview : _auth!.signOut,
+              onSignOut: _accountUi == null ? _closePreview : _signOut,
               profile: _profile,
               avatarPicker: widget.avatarPicker,
               onAvatarChanged: _avatarCallbackFor(_accountUi),
@@ -762,6 +921,7 @@ class _AccountUi {
     this.id,
     String alias, {
     StudentReportsGateway? reportsGateway,
+    StudentOfflineServices? offlineServices,
     StudentLeaderboardGateway? leaderboardGateway,
     StudentChatGateway? chatGateway,
   }) : chatSession = chatGateway == null
@@ -774,6 +934,9 @@ class _AccountUi {
        reports = MyReportsViewModel(
          currentStudentId: id,
          reports: const [],
+         readStatus: reportsGateway is StudentCachedReads
+             ? () => (reportsGateway as StudentCachedReads).readStatusFor(id)
+             : null,
          loadReports: reportsGateway == null
              ? null
              : () => reportsGateway.load(id),
@@ -794,7 +957,34 @@ class _AccountUi {
          loadSnapshot: leaderboardGateway == null
              ? null
              : () => leaderboardGateway.load(id),
-       );
+       ) {
+    if (offlineServices != null) {
+      outbox = StudentOutboxController(
+        studentId: id,
+        services: offlineServices,
+        onReconnected: () {
+          if (_disposed) return;
+          reportDataChanged();
+          chatSession?.reconnect();
+          unawaited(chatSession?.community.refresh());
+          for (final room
+              in chatSession?.departments.values ??
+                  <CommunityChatViewModel>[]) {
+            unawaited(room.refresh());
+          }
+        },
+        onSynced: (saved) {
+          if (_disposed) return;
+          for (final report in saved) {
+            reports.addSubmittedReport(report);
+          }
+          reportDataChanged();
+          unawaited(chatSession?.community.refresh());
+        },
+      );
+    }
+  }
+  StudentOutboxController? outbox;
   final reportChanges = ValueNotifier<int>(0);
   Future<void> Function()? _cancelReportUpdates;
   bool _disposed = false;
@@ -865,6 +1055,7 @@ class _AccountUi {
   final LeaderboardViewModel leaderboard;
   void dispose() {
     _disposed = true;
+    outbox?.dispose();
     stopReportUpdates();
     reportChanges.dispose();
     chatSession?.dispose();

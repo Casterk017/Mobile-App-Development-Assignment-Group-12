@@ -1,3 +1,4 @@
+import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/presentation/campus_location_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,13 +124,6 @@ void main() {
         MyApp(auth: auth, submissionGateway: gateway, reportsGateway: gateway),
       );
       await tester.pumpAndSettle();
-      String imageUrl(Image image) {
-        final provider = image.image;
-        return (provider is ResizeImage
-                ? provider.imageProvider as NetworkImage
-                : provider as NetworkImage)
-            .url;
-      }
 
       for (final urls in <List<String>>[
         [
@@ -173,14 +167,14 @@ void main() {
             findsOneWidget,
           );
         } else {
-          expect(imageUrl(tester.widget<Image>(banner)), urls.first);
+          expect(tester.widget<CampusLocationImage>(banner).url, urls.first);
           await tapKey(tester, 'report-location-details');
           final popupImages = find.descendant(
             of: find.byType(PinDetailsSheet),
-            matching: find.byType(Image),
+            matching: find.byType(CampusLocationImage),
           );
           expect(
-            imageUrl(tester.widgetList<Image>(popupImages).first),
+            tester.widgetList<CampusLocationImage>(popupImages).first.url,
             urls.first,
           );
           await tester.binding.handlePopRoute();

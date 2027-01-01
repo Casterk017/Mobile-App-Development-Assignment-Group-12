@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/student_chat_gateway.dart';
+import '../data/queued_student_chat_gateway.dart';
 import '../models/chat_message_ui_model.dart';
 import 'community_chat_view_model.dart';
 
@@ -13,6 +14,11 @@ class StudentChatSession extends ChangeNotifier {
     required this.alias,
     required this.gateway,
   }) {
+    if (gateway is QueuedStudentChatGateway) {
+      unawaited(
+        (gateway as QueuedStudentChatGateway).outbox.start(studentId, alias),
+      );
+    }
     community = _create(() => gateway.openCommunity(studentId));
   }
   final String studentId;
@@ -49,6 +55,13 @@ class StudentChatSession extends ChangeNotifier {
       currentAlias: alias,
       messages: const [],
       loadPage: (before) => binding.run((room) => room.load(before: before)),
+      queueOffline: gateway is QueuedStudentChatGateway,
+      retryQueuedMessage: gateway is QueuedStudentChatGateway
+          ? (gateway as QueuedStudentChatGateway).outbox.retry
+          : null,
+      removeQueuedMessage: gateway is QueuedStudentChatGateway
+          ? (gateway as QueuedStudentChatGateway).outbox.remove
+          : null,
       sendMessage: (text) => binding.run((room) => room.send(text)),
       reportMessage: (message) => binding.run((room) => room.report(message)),
       blockSender: (id) async {
@@ -75,6 +88,8 @@ class StudentChatSession extends ChangeNotifier {
   void pauseLive() {
     if (_disposed || _paused) return;
     _paused = true;
+    if (gateway is QueuedStudentChatGateway)
+      (gateway as QueuedStudentChatGateway).outbox.pause();
     for (final binding in _bindings) {
       binding.pause();
     }
@@ -83,14 +98,25 @@ class StudentChatSession extends ChangeNotifier {
   void resumeLive() {
     if (_disposed || !_paused) return;
     _paused = false;
+    if (gateway is QueuedStudentChatGateway)
+      (gateway as QueuedStudentChatGateway).outbox.resume();
     for (final binding in _bindings) {
       binding.resume();
+    }
+  }
+
+  void reconnect() {
+    if (_disposed || _paused) return;
+    for (final binding in _bindings) {
+      unawaited(binding.startLive());
     }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    if (gateway is QueuedStudentChatGateway)
+      (gateway as QueuedStudentChatGateway).outbox.stop(studentId);
     for (final binding in _bindings) {
       binding.close();
     }

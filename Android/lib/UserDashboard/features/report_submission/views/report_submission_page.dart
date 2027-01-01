@@ -92,7 +92,7 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
   Future<void> _exit() async {
     final vm = widget.viewModel;
     if (vm.busy || _reviewing || _confirmingExit) return;
-    if (!_dirty || vm.confirmed != null) {
+    if (!_dirty || vm.confirmed != null || vm.queued != null) {
       Navigator.of(context).pop();
       return;
     }
@@ -309,6 +309,7 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
           canPop:
               _allowPop ||
               receipt != null ||
+              vm.queued != null ||
               (!_dirty && !vm.busy && !_reviewing),
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) unawaited(_exit());
@@ -346,7 +347,7 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                     )
                   : BackButton(onPressed: _exit),
             ),
-            bottomNavigationBar: receipt != null
+            bottomNavigationBar: receipt != null || vm.queued != null
                 ? null
                 : SafeArea(
                     child: Padding(
@@ -385,7 +386,50 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
-                  child: receipt != null
+                  child: vm.queued != null
+                      ? ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: [
+                            const Icon(Icons.cloud_upload_outlined, size: 48),
+                            const SizedBox(height: 16),
+                            Text(
+                              s.t(
+                                vm.queued!.needsSubmissionCheck
+                                    ? 'offlineNeedsCheck'
+                                    : 'offlineSaved',
+                              ),
+                              style: theme.textTheme.headlineSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              s.t(
+                                vm.queued!.needsSubmissionCheck
+                                    ? 'offlineNeedsCheckBody'
+                                    : 'offlineQueuedBody',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              vm.queued!.title,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(vm.queued!.location),
+                            const SizedBox(height: 8),
+                            Text(s.date(vm.queued!.createdAt)),
+                            const SizedBox(height: 24),
+                            FilledButton(
+                              key: const ValueKey('queued-view-reports'),
+                              onPressed: () => Navigator.pop(
+                                context,
+                                const ReportSubmissionResult(viewReports: true),
+                              ),
+                              child: Text(s.t('viewReports')),
+                            ),
+                          ],
+                        )
+                      : receipt != null
                       ? ReportSubmissionReceipt(
                           report: receipt,
                           scrollController: widget.scrollController,
@@ -455,8 +499,6 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                                       ),
                                     ),
                                     const SizedBox(height: 7),
-                                    if (vm.loading)
-                                      const LinearProgressIndicator(),
                                     if (vm.loadFailed ||
                                         (!vm.loading &&
                                             vm.categories.isEmpty)) ...[
@@ -482,14 +524,61 @@ class _ReportSubmissionPageState extends State<ReportSubmissionPage> {
                                       multiline: false,
                                       child: DropdownButtonFormField<String>(
                                         key: ValueKey(
-                                          'report-category-${vm.categories.map((c) => c.key).join(',')}',
+                                          'report-category-${vm.loading ? 'fetching' : vm.categories.map((c) => c.key).join(',')}',
                                         ),
                                         initialValue:
-                                            vm.categories.any(
-                                              (c) => c.key == _category,
-                                            )
+                                            !vm.loading &&
+                                                vm.categories.any(
+                                                  (c) => c.key == _category,
+                                                )
                                             ? _category
                                             : null,
+                                        disabledHint: vm.loading
+                                            ? Semantics(
+                                                liveRegion: true,
+                                                label: s.t(
+                                                  'reportLoadingCategories',
+                                                ),
+                                                child: Row(
+                                                  key: const ValueKey(
+                                                    'report-category-loading',
+                                                  ),
+                                                  children: [
+                                                    SizedBox(
+                                                      width: 16,
+                                                      height: 16,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color: theme
+                                                                .colorScheme
+                                                                .primary,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Flexible(
+                                                      child: Text(
+                                                        s.t(
+                                                          'reportLoadingCategories',
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: theme
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              fontSize: 13,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              )
+                                            : null,
+                                        icon: vm.loading
+                                            ? const SizedBox.shrink()
+                                            : const Icon(Icons.arrow_drop_down),
                                         isExpanded: true,
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(fontSize: 13),

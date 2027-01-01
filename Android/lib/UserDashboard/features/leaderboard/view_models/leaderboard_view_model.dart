@@ -28,7 +28,8 @@ class LeaderboardViewModel extends ChangeNotifier {
   final DateTime? month;
   DateTime? _lastUpdated;
   DateTime? get lastUpdated => _lastUpdated;
-  final bool offline;
+  bool offline;
+  bool personalOnly = false;
   bool get hasData =>
       _rankings.values.any((entries) => entries.isNotEmpty) ||
       _currentStudentEntries.isNotEmpty;
@@ -89,7 +90,9 @@ class LeaderboardViewModel extends ChangeNotifier {
               entry.key: List.of(entry.value),
           };
           _currentStudentEntries = Map.of(snapshot.currentStudentEntries);
-          _lastUpdated = DateTime.now();
+          offline = snapshot.offline;
+          personalOnly = snapshot.personalOnly;
+          _lastUpdated = snapshot.syncedAt ?? DateTime.now();
         }
       } else {
         final results = await loadRankings!();

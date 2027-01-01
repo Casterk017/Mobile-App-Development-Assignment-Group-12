@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -41,8 +45,9 @@ class StudentProfileAvatar extends StatelessWidget {
         uri != null &&
         uri.hasAuthority &&
         (uri.scheme == 'https' || uri.scheme == 'http');
+    final local = !kIsWeb && uri?.scheme == 'file' && uri!.path.isNotEmpty;
     return Semantics(
-      image: valid || previewBytes != null,
+      image: valid || local || previewBytes != null,
       label: name,
       child: Container(
         width: radius * 2,
@@ -61,6 +66,14 @@ class StudentProfileAvatar extends StatelessWidget {
                   height: radius * 2,
                   cacheWidth: (radius * 6).round(),
                   errorBuilder: (context, error, stack) => fallback,
+                )
+              : local
+              ? Image.file(
+                  File.fromUri(uri),
+                  fit: BoxFit.cover,
+                  width: radius * 2,
+                  height: radius * 2,
+                  errorBuilder: (_, _, _) => fallback,
                 )
               : valid
               ? Image.network(

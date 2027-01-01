@@ -33,6 +33,7 @@ class OfflineCacheService {
     this.maxResolvedReports = 20,
     this.maxMessagesPerChannel = 100,
     DateTime Function()? clock,
+    this.currentUserId,
   }) : _database = database ?? OfflineDatabase.instance,
        _authService = authService ?? AuthService(),
        _pinService = pinService ?? PinService(),
@@ -42,6 +43,20 @@ class OfflineCacheService {
        _chatService = chatService ?? ChatService(),
        _clock = clock ?? DateTime.now;
 
+  final String? Function()? currentUserId;
+  void _checkUser(String id) {
+    if (id.isEmpty || (currentUserId != null && currentUserId!() != id)) {
+      throw const DatabaseException(
+        code: 'cache_scope_denied',
+        message: 'Offline account changed.',
+      );
+    }
+  }
+
+  static const _profileScopeError = DatabaseException(
+    code: 'cache_scope_denied',
+    message: 'Wrong cached profile owner.',
+  );
   final OfflineDatabase _database;
   final AuthService _authService;
   final PinService _pinService;
@@ -117,8 +132,13 @@ class OfflineCacheService {
   Future<CachedResult<CachedProfileSnapshot>> getProfileAndRanks(
     String userId,
   ) async {
+    _checkUser(userId);
     try {
-      final profile = await _authService.getCurrentProfile();
+      final profile = await _authService.getCurrentProfile().timeout(
+        const Duration(seconds: 8),
+      );
+      _checkUser(userId);
+      if (profile != null && profile.id != userId) throw _profileScopeError;
       if (profile == null) {
         throw const DatabaseException(
           code: 'profile_not_found',
@@ -142,7 +162,7 @@ class OfflineCacheService {
         final ranks = await Future.wait<LeaderboardRecord?>([
           _leaderboardService.getMyStudentRank(DbRankingPeriod.monthly),
           _leaderboardService.getMyStudentRank(DbRankingPeriod.allTime),
-        ]);
+        ]).timeout(const Duration(seconds: 4));
         monthlyRank = ranks[0];
         allTimeRank = ranks[1];
       } catch (_) {
@@ -171,6 +191,7 @@ class OfflineCacheService {
         }
       }
 
+      _checkUser(userId);
       final snapshot = CachedProfileSnapshot(
         profile: profile,
         avatarLocalPath: preservedLocalAvatarPath,
@@ -179,9 +200,9 @@ class OfflineCacheService {
         syncedAt: syncedAt,
       );
 
-      await db.insert(
-        'cached_profile',
-        {
+      await db.transaction((txn) async {
+        _checkUser(userId);
+        await txn.insert('cached_profile', {
           'user_id': profile.id,
           'email': profile.email,
           'display_name': profile.displayName,
@@ -198,9 +219,9 @@ class OfflineCacheService {
           'created_at': profile.createdAt.toUtc().toIso8601String(),
           'updated_at': profile.updatedAt.toUtc().toIso8601String(),
           'synced_at': syncedAt.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        _checkUser(userId);
+      });
 
       if (staleLocalAvatarPath != null) {
         await OfflineDatabase.deleteLocalPhotoFiles([staleLocalAvatarPath]);
@@ -221,12 +242,71 @@ class OfflineCacheService {
         limit: 1,
       );
       if (rows.isEmpty) rethrow;
+      _checkUser(userId);
       final snapshot = _profileSnapshotFromRow(rows.first);
       return CachedResult(
         data: snapshot,
         isFromCache: true,
         syncedAt: snapshot.syncedAt,
       );
+    }
+  }
+
+  /// Applies an already-confirmed profile response without reverting local ranks.
+  Future<void> updateCachedStudentProfile(ProfileModel profile) async {
+    _checkUser(profile.id);
+    if (profile.role != UserRole.user) throw _profileScopeError;
+    final db = await _database.open();
+    _checkUser(profile.id);
+    final values = {
+      'user_id': profile.id,
+      'email': profile.email,
+      'display_name': profile.displayName,
+      'public_alias': profile.publicAlias,
+      'role': profile.role.value,
+      'avatar_url': profile.avatarUrl,
+      'created_at': profile.createdAt.toUtc().toIso8601String(),
+      'updated_at': profile.updatedAt.toUtc().toIso8601String(),
+      'synced_at': _clock().toUtc().toIso8601String(),
+    };
+    String? replacedPhoto;
+    await db.transaction((txn) async {
+      _checkUser(profile.id);
+      final old = await txn.query(
+        'cached_profile',
+        columns: ['avatar_url', 'avatar_local_path'],
+        where: 'user_id = ?',
+        whereArgs: [profile.id],
+        limit: 1,
+      );
+      if (old.isEmpty) {
+        await txn.insert('cached_profile', values);
+      } else {
+        await txn.update(
+          'cached_profile',
+          values,
+          where: 'user_id = ?',
+          whereArgs: [profile.id],
+        );
+        if (old.single['avatar_url'] != profile.avatarUrl) {
+          replacedPhoto = old.single['avatar_local_path'] as String?;
+          await txn.update(
+            'cached_profile',
+            {'avatar_local_path': null},
+            where: 'user_id = ?',
+            whereArgs: [profile.id],
+          );
+        }
+      }
+      _checkUser(profile.id);
+    });
+    if (replacedPhoto != null) {
+      try {
+        final file = File(replacedPhoto!);
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // The confirmed profile update remains valid if old-file cleanup fails.
+      }
     }
   }
 
@@ -238,6 +318,7 @@ class OfflineCacheService {
     String? avatarUrl,
     String? avatarLocalPath,
   }) async {
+    _checkUser(userId);
     final db = await _database.open();
     final existing = await db.query(
       'cached_profile',
@@ -248,6 +329,7 @@ class OfflineCacheService {
     );
     if (existing.isEmpty) return;
 
+    _checkUser(userId);
     final prevLocal = existing.first['avatar_local_path'] as String?;
     final cleanUrl = avatarUrl?.trim();
     final cleanLocal = avatarLocalPath?.trim();
@@ -278,27 +360,21 @@ class OfflineCacheService {
 
   Future<CachedResult<CampusBoundsModel>> getCampusBounds() async {
     try {
-      final bounds = await _pinService.getCampusBounds();
+      final bounds = await _pinService.getCampusBounds().timeout(
+        const Duration(seconds: 8),
+      );
       final syncedAt = _clock().toUtc();
       final db = await _database.open();
-      await db.insert(
-        'cached_campus_settings',
-        {
-          'id': 'default',
-          'min_lat': bounds.minLat,
-          'max_lat': bounds.maxLat,
-          'min_lng': bounds.minLng,
-          'max_lng': bounds.maxLng,
-          'updated_at': bounds.updatedAt.toUtc().toIso8601String(),
-          'synced_at': syncedAt.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-      return CachedResult(
-        data: bounds,
-        isFromCache: false,
-        syncedAt: syncedAt,
-      );
+      await db.insert('cached_campus_settings', {
+        'id': 'default',
+        'min_lat': bounds.minLat,
+        'max_lat': bounds.maxLat,
+        'min_lng': bounds.minLng,
+        'max_lng': bounds.maxLng,
+        'updated_at': bounds.updatedAt.toUtc().toIso8601String(),
+        'synced_at': syncedAt.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      return CachedResult(data: bounds, isFromCache: false, syncedAt: syncedAt);
     } catch (e) {
       if (!isOfflineNetworkError(e)) rethrow;
       final cached = await readCachedCampusBounds();
@@ -339,27 +415,25 @@ class OfflineCacheService {
 
   Future<CachedResult<List<PresetPinRecord>>> getPresetPins() async {
     try {
-      final pins = await _pinService.getPresetPins();
+      final pins = await _pinService.getPresetPins().timeout(
+        const Duration(seconds: 8),
+      );
       final syncedAt = _clock().toUtc();
       final syncedIso = syncedAt.toIso8601String();
       final db = await _database.open();
       await db.transaction((txn) async {
         await txn.delete('cached_pins');
         for (final pin in pins) {
-          await txn.insert(
-            'cached_pins',
-            {
-              'id': pin.id,
-              'block_name': pin.blockName,
-              'section_title': pin.sectionTitle,
-              'description': pin.description,
-              'lat': pin.lat,
-              'lng': pin.lng,
-              'image_urls_json': jsonEncode(pin.imageUrls),
-              'synced_at': syncedIso,
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          await txn.insert('cached_pins', {
+            'id': pin.id,
+            'block_name': pin.blockName,
+            'section_title': pin.sectionTitle,
+            'description': pin.description,
+            'lat': pin.lat,
+            'lng': pin.lng,
+            'image_urls_json': jsonEncode(pin.imageUrls),
+            'synced_at': syncedIso,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       });
       return CachedResult(
@@ -403,25 +477,23 @@ class OfflineCacheService {
   Future<CachedResult<List<CategoryMappingModel>>>
   getActiveReportCategories() async {
     try {
-      final categories = await _categoryService.getActiveReportCategories();
+      final categories = await _categoryService
+          .getActiveReportCategories()
+          .timeout(const Duration(seconds: 8));
       final syncedAt = _clock().toUtc();
       final syncedIso = syncedAt.toIso8601String();
       final db = await _database.open();
       await db.transaction((txn) async {
         await txn.delete('cached_categories');
         for (final item in categories) {
-          await txn.insert(
-            'cached_categories',
-            {
-              'category_key': item.categoryKey,
-              'display_label': item.displayLabel,
-              'department': item.department.value,
-              'is_active': item.isActive ? 1 : 0,
-              'created_at': item.createdAt.toUtc().toIso8601String(),
-              'synced_at': syncedIso,
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          await txn.insert('cached_categories', {
+            'category_key': item.categoryKey,
+            'display_label': item.displayLabel,
+            'department': item.department.value,
+            'is_active': item.isActive ? 1 : 0,
+            'created_at': item.createdAt.toUtc().toIso8601String(),
+            'synced_at': syncedIso,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       });
       return CachedResult(
@@ -472,6 +544,7 @@ class OfflineCacheService {
     String? categoryKey,
     String? search,
   }) async {
+    _checkUser(userId);
     final safeLimit = limit.clamp(1, 100);
     final safeOffset = offset < 0 ? 0 : offset;
 
@@ -485,12 +558,9 @@ class OfflineCacheService {
       );
       final syncedAt = _clock().toUtc();
       await upsertCachedReports(userId, page.items, syncedAt: syncedAt);
-      return CachedResult(
-        data: page,
-        isFromCache: false,
-        syncedAt: syncedAt,
-      );
+      return CachedResult(data: page, isFromCache: false, syncedAt: syncedAt);
     } catch (e) {
+      _checkUser(userId);
       if (!isOfflineNetworkError(e)) rethrow;
       final cached = await _readCachedReportsPage(
         userId: userId,
@@ -519,36 +589,35 @@ class OfflineCacheService {
     List<IncidentReportModel> reports, {
     DateTime? syncedAt,
   }) async {
+    _checkUser(userId);
+    if (reports.any((r) => r.reporterId != userId)) throw _profileScopeError;
     if (reports.isEmpty) return;
     final stamp = (syncedAt ?? _clock()).toUtc().toIso8601String();
     final db = await _database.open();
     await db.transaction((txn) async {
+      _checkUser(userId);
       for (final report in reports) {
-        await txn.insert(
-          'cached_reports',
-          {
-            'id': report.id,
-            'user_id': userId,
-            'report_code': report.reportCode,
-            'pin_id': report.pinId,
-            'category_key': report.categoryKey,
-            'title': report.title,
-            'location': report.location,
-            'description': report.description,
-            'status': report.status.value,
-            'reporter_lat': report.reporterLat,
-            'reporter_lng': report.reporterLng,
-            'is_gps_verified': report.isGpsVerified ? 1 : 0,
-            'attachment_paths_json': jsonEncode(report.attachmentPaths),
-            'resolved_by': report.resolvedBy,
-            'created_at': report.createdAt.toUtc().toIso8601String(),
-            'submitted_at': report.submittedAt.toUtc().toIso8601String(),
-            'resolved_at': report.resolvedAt?.toUtc().toIso8601String(),
-            'updated_at': report.updatedAt.toUtc().toIso8601String(),
-            'synced_at': stamp,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('cached_reports', {
+          'id': report.id,
+          'user_id': userId,
+          'report_code': report.reportCode,
+          'pin_id': report.pinId,
+          'category_key': report.categoryKey,
+          'title': report.title,
+          'location': report.location,
+          'description': report.description,
+          'status': report.status.value,
+          'reporter_lat': report.reporterLat,
+          'reporter_lng': report.reporterLng,
+          'is_gps_verified': report.isGpsVerified ? 1 : 0,
+          'attachment_paths_json': jsonEncode(report.attachmentPaths),
+          'resolved_by': report.resolvedBy,
+          'created_at': report.createdAt.toUtc().toIso8601String(),
+          'submitted_at': report.submittedAt.toUtc().toIso8601String(),
+          'resolved_at': report.resolvedAt?.toUtc().toIso8601String(),
+          'updated_at': report.updatedAt.toUtc().toIso8601String(),
+          'synced_at': stamp,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
 
         await txn.delete(
           'cached_report_updates',
@@ -556,18 +625,14 @@ class OfflineCacheService {
           whereArgs: [report.id],
         );
         for (final update in report.updates) {
-          await txn.insert(
-            'cached_report_updates',
-            {
-              'id': update.id,
-              'report_id': update.reportId,
-              'actor_id': update.actorId,
-              'status': update.status.value,
-              'note': update.note,
-              'created_at': update.createdAt.toUtc().toIso8601String(),
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          await txn.insert('cached_report_updates', {
+            'id': update.id,
+            'report_id': update.reportId,
+            'actor_id': update.actorId,
+            'status': update.status.value,
+            'note': update.note,
+            'created_at': update.createdAt.toUtc().toIso8601String(),
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       }
 
@@ -588,6 +653,7 @@ class OfflineCacheService {
         ''',
         [userId, userId, maxResolvedReports],
       );
+      _checkUser(userId);
     });
   }
 
@@ -610,6 +676,7 @@ class OfflineCacheService {
       limit: 1,
     );
     if (anyRows.isEmpty) return null;
+    _checkUser(userId);
     final latestSyncedAt = DateTime.parse(anyRows.first['synced_at'] as String);
 
     final whereParts = <String>['user_id = ?'];
@@ -730,38 +797,46 @@ class OfflineCacheService {
     if (channelType == ChatChannelType.adminSuperAdmin) {
       throw const DatabaseException(
         code: 'cache_scope_denied',
-        message: 'Staff-only channels cannot be cached in the student database.',
+        message:
+            'Staff-only channels cannot be cached in the student database.',
       );
     }
 
+    _checkUser(userId);
     final safeLimit = limit.clamp(1, maxMessagesPerChannel);
     try {
-      final messages = await _chatService.getMessages(
-        channelId,
-        limit: safeLimit,
-      );
+      final messages = await _chatService
+          .getMessages(channelId, limit: safeLimit)
+          .timeout(const Duration(seconds: 8));
+      _checkUser(userId);
+      if (messages.any((m) => m.channelId != channelId))
+        throw _profileScopeError;
       final syncedAt = _clock().toUtc();
       final stamp = syncedAt.toIso8601String();
       final db = await _database.open();
       await db.transaction((txn) async {
+        _checkUser(userId);
+        // This is the latest-page cache, not a permanent message archive.
+        // Replacing it removes messages deleted or hidden by server moderation.
+        await txn.delete(
+          'cached_messages',
+          where: 'owner_user_id = ? AND channel_id = ?',
+          whereArgs: [userId, channelId],
+        );
         for (final msg in messages) {
-          await txn.insert(
-            'cached_messages',
-            {
-              'id': msg.id,
-              'owner_user_id': userId,
-              'channel_id': msg.channelId,
-              'channel_type': channelType.value,
-              'department': department?.value,
-              'sender_id': msg.senderId,
-              'sender_alias': msg.senderAlias,
-              'sender_role': msg.senderRole.value,
-              'body': msg.body,
-              'sent_at': msg.sentAt.toUtc().toIso8601String(),
-              'synced_at': stamp,
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          await txn.insert('cached_messages', {
+            'id': msg.id,
+            'owner_user_id': userId,
+            'channel_id': msg.channelId,
+            'channel_type': channelType.value,
+            'department': department?.value,
+            'sender_id': msg.senderId,
+            'sender_alias': msg.senderAlias,
+            'sender_role': msg.senderRole.value,
+            'body': msg.body,
+            'sent_at': msg.sentAt.toUtc().toIso8601String(),
+            'synced_at': stamp,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
 
         // Cap retention to latest N messages per (owner_user_id, channel_id).
@@ -780,6 +855,7 @@ class OfflineCacheService {
           ''',
           [userId, channelId, userId, channelId, maxMessagesPerChannel],
         );
+        _checkUser(userId);
       });
 
       return CachedResult(
@@ -798,6 +874,7 @@ class OfflineCacheService {
         limit: safeLimit,
       );
       if (rows.isEmpty) rethrow;
+      _checkUser(userId);
       final syncedAt = DateTime.parse(rows.first['synced_at'] as String);
       final messages = rows.reversed
           .map(
@@ -823,6 +900,83 @@ class OfflineCacheService {
   // --------------------------------------------------------------------------
   // 7. Session & Privacy Hygiene
   // --------------------------------------------------------------------------
+
+  /// Call only after a complete, owner-validated server history read.
+  Future<void> replaceReportsSnapshot(
+    String userId,
+    List<IncidentReportModel> reports, {
+    DateTime? syncedAt,
+  }) async {
+    _checkUser(userId);
+    if (reports.any((r) => r.reporterId != userId)) throw _profileScopeError;
+    await upsertCachedReports(userId, reports, syncedAt: syncedAt);
+    _checkUser(userId);
+    final db = await _database.open();
+    final ids = reports.map((r) => r.id).toList();
+    await db.transaction((txn) async {
+      _checkUser(userId);
+      final existing = await txn.query(
+        'cached_reports',
+        columns: ['id'],
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      final allowed = ids.toSet();
+      for (final row in existing) {
+        if (!allowed.contains(row['id']))
+          await txn.delete(
+            'cached_reports',
+            where: 'user_id = ? AND id = ?',
+            whereArgs: [userId, row['id']],
+          );
+      }
+      _checkUser(userId);
+    });
+  }
+
+  Future<String?> cachedChannelId(
+    String userId,
+    ChatChannelType type, {
+    AdminDepartment? department,
+  }) async {
+    _checkUser(userId);
+    if (type == ChatChannelType.adminSuperAdmin) throw _profileScopeError;
+    final db = await _database.open();
+    final rows = await db.query(
+      'cached_messages',
+      distinct: true,
+      columns: ['channel_id'],
+      where:
+          'owner_user_id = ? AND channel_type = ?${department == null ? '' : ' AND department = ?'}',
+      whereArgs: [userId, type.value, if (department != null) department.value],
+      limit: 2,
+    );
+    _checkUser(userId);
+    if (rows.length > 1) throw _profileScopeError;
+    return rows.isEmpty ? null : rows.single['channel_id'] as String;
+  }
+
+  Future<void> removeCachedMessage(String userId, String messageId) async {
+    _checkUser(userId);
+    final db = await _database.open();
+    _checkUser(userId);
+    await db.delete(
+      'cached_messages',
+      where: 'owner_user_id = ? AND id = ?',
+      whereArgs: [userId, messageId],
+    );
+  }
+
+  Future<void> removeCachedSender(String userId, String senderId) async {
+    _checkUser(userId);
+    final db = await _database.open();
+    _checkUser(userId);
+    await db.delete(
+      'cached_messages',
+      where: 'owner_user_id = ? AND sender_id = ?',
+      whereArgs: [userId, senderId],
+    );
+  }
 
   /// Wipes all user-owned SQLite data and queued photo files for [userId].
   Future<void> clearUserData(String userId) =>

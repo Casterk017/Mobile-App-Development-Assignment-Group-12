@@ -40,6 +40,9 @@ enum RankingPeriod { monthly, allTime }
 /// One complete refresh, including the current student's rank outside the Top 20.
 class LeaderboardSnapshot {
   LeaderboardSnapshot({
+    this.offline = false,
+    this.syncedAt,
+    this.personalOnly = false,
     required Map<RankingPeriod, List<LeaderboardEntryUiModel>> rankings,
     required Map<RankingPeriod, LeaderboardEntryUiModel> currentStudentEntries,
   }) : rankings = Map.unmodifiable({
@@ -47,6 +50,8 @@ class LeaderboardSnapshot {
            entry.key: List<LeaderboardEntryUiModel>.unmodifiable(entry.value),
        }),
        currentStudentEntries = Map.unmodifiable(currentStudentEntries);
+  final bool offline, personalOnly;
+  final DateTime? syncedAt;
   final Map<RankingPeriod, List<LeaderboardEntryUiModel>> rankings;
   final Map<RankingPeriod, LeaderboardEntryUiModel> currentStudentEntries;
 }

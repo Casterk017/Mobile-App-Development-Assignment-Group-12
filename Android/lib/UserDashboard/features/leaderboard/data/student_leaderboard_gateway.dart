@@ -1,3 +1,5 @@
+import 'student_leaderboard_cache.dart';
+
 import '../../../../Database/database.dart';
 import '../models/leaderboard_entry_ui_model.dart';
 
@@ -5,14 +7,32 @@ abstract class StudentLeaderboardGateway {
   Future<LeaderboardSnapshot> load(String studentId);
 }
 
+abstract interface class StudentLeaderboardCacheLifecycle {
+  Future<void> clearCached(String studentId);
+}
+
 /// Display adapter only: ranks and contribution points come from the backend.
-class SupabaseStudentLeaderboardGateway implements StudentLeaderboardGateway {
-  SupabaseStudentLeaderboardGateway({LeaderboardService? service})
-    : _service = service ?? LeaderboardService();
+class SupabaseStudentLeaderboardGateway
+    implements StudentLeaderboardGateway, StudentLeaderboardCacheLifecycle {
+  SupabaseStudentLeaderboardGateway({
+    LeaderboardService? service,
+    this.cache,
+    this.savedLeaderboard,
+    String Function()? currentStudentId,
+  }) : _service = service ?? LeaderboardService(),
+       _currentStudentId =
+           currentStudentId ?? DatabaseConfig.requireCurrentUserId;
+  final OfflineCacheService? cache;
+  final StudentLeaderboardCache? savedLeaderboard;
+  @override
+  Future<void> clearCached(String studentId) async {
+    await savedLeaderboard?.clear(studentId);
+  }
+
+  final String Function() _currentStudentId;
   final LeaderboardService _service;
 
-  @override
-  Future<LeaderboardSnapshot> load(String studentId) async {
+  Future<LeaderboardSnapshot> _live(String studentId) async {
     final periods = await Future.wait(
       RankingPeriod.values.map((period) async {
         final dbPeriod = switch (period) {
@@ -52,6 +72,60 @@ class SupabaseStudentLeaderboardGateway implements StudentLeaderboardGateway {
           if (result.mine != null) result.period: result.mine!,
       },
     );
+  }
+
+  @override
+  Future<LeaderboardSnapshot> load(String studentId) async {
+    void check() {
+      if ((cache != null || savedLeaderboard != null) &&
+          _currentStudentId() != studentId)
+        throw StateError('Rank account changed.');
+    }
+
+    check();
+    try {
+      final snapshot = await _live(studentId)
+          .timeout(const Duration(seconds: 8));
+      check();
+      try {
+        await savedLeaderboard?.write(studentId, snapshot);
+      } catch (_) {}
+      check();
+      if (cache != null) {
+        try {
+          await cache!.getProfileAndRanks(studentId);
+        } catch (_) {}
+      }
+      check();
+      return snapshot;
+    } catch (error) {
+      check();
+      if (!OfflineCacheService.isOfflineNetworkError(error)) rethrow;
+      try {
+        final board = await savedLeaderboard?.read(studentId);
+        check();
+        if (board != null) return board;
+      } catch (_) {
+        check();
+      }
+      if (cache == null) rethrow;
+      final saved = await cache!.getProfileAndRanks(studentId);
+      check();
+      if (saved.data.profile.id != studentId || !saved.isFromCache)
+        throw StateError('Rank cache was not authoritative. Retry.');
+      return LeaderboardSnapshot(
+        rankings: const {},
+        currentStudentEntries: {
+          if (saved.data.monthlyRank != null)
+            RankingPeriod.monthly: _entry(saved.data.monthlyRank!),
+          if (saved.data.allTimeRank != null)
+            RankingPeriod.allTime: _entry(saved.data.allTimeRank!),
+        },
+        offline: true,
+        personalOnly: true,
+        syncedAt: saved.syncedAt,
+      );
+    }
   }
 }
 

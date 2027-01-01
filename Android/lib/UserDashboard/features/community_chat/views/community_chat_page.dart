@@ -224,11 +224,46 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
     return KeyEventResult.handled;
   }
 
+  Future<void> _queuedAction(ChatMessageUiModel message, bool retry) async {
+    final s = CampusStrings.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t(retry ? 'retry' : 'chatRemoveQueued')),
+        content: Text(
+          s.t(retry ? 'chatQueueRetryBody' : 'chatQueueRemoveBody'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('continue')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final action = retry
+          ? widget.viewModel.retryQueuedMessage
+          : widget.viewModel.removeQueuedMessage;
+      await action?.call(message.id);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.t('tryAgain'))));
+    }
+  }
+
   Future<void> _send() async {
     if (!mounted || !widget.active) return;
     final text = _input.text;
     final vm = widget.viewModel;
     if (text.trim().isEmpty ||
+        (vm.offline && !vm.queueOffline) ||
         vm.sending ||
         vm.loading ||
         vm.loadingOlder ||
@@ -380,6 +415,17 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                         compact: compact,
                         onRules: _guidelines,
                       ),
+                      if (vm.offline)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            '${s.t(vm.queueOffline ? 'offlineChatQueued' : 'offlineChatReadOnly')}${vm.syncedAt == null ? '' : '\n${s.t('offlineLastSynced')}: ${s.date(vm.syncedAt!)}'}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       if (vm.liveStatus != ChatLiveStatus.off &&
                           vm.liveStatus != ChatLiveStatus.live)
                         Padding(
@@ -553,6 +599,14 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                         isMine:
                                             message.senderId ==
                                             vm.currentStudentId,
+                                        onRetry: vm.retryQueuedMessage == null
+                                            ? null
+                                            : () =>
+                                                  _queuedAction(message, true),
+                                        onRemove: vm.removeQueuedMessage == null
+                                            ? null
+                                            : () =>
+                                                  _queuedAction(message, false),
                                         onReport: () => _report(message),
                                         onBlock: message.senderId.isEmpty
                                             ? null
@@ -613,11 +667,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                       'TextInput.show',
                                     );
                                   },
-                                  enabled:
-                                      !vm.sending &&
-                                      !vm.loading &&
-                                      !vm.loadingOlder &&
-                                      !vm.hasError,
+                                  enabled: !vm.sending,
                                   minLines: 1,
                                   maxLines: compact ? 2 : 4,
                                   maxLength: 1000,
@@ -674,7 +724,8 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                         shape: const CircleBorder(),
                                       ),
                                       onPressed:
-                                          vm.sending ||
+                                          (vm.offline && !vm.queueOffline) ||
+                                              vm.sending ||
                                               vm.loadingOlder ||
                                               vm.loading ||
                                               vm.hasError ||

@@ -125,6 +125,14 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                                 child: Text(s.t('retry')),
                               ),
                             ),
+                          if (vm.offline && vm.lastUpdated != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                '${s.t('offlineLastSynced')}: ${s.date(vm.lastUpdated!)}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
                           if (vm.loading && vm.hasData)
                             const LinearProgressIndicator(),
                           if (vm.loading && !vm.hasData)
@@ -143,7 +151,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                               onAction: vm.hasLoader ? vm.refresh : null,
                             )
                           else ...[
-                            if (vm.entries.isEmpty)
+                            if (vm.personalOnly)
+                              CampusPanel(
+                                child: Text(s.t('offlinePersonalRankOnly')),
+                              )
+                            else if (vm.entries.isEmpty)
                               CampusHero(
                                 radius: 20,
                                 child: Column(

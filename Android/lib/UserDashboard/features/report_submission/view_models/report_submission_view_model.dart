@@ -1,3 +1,6 @@
+import '../../../app/student_offline.dart';
+import '../../../../Database/database.dart' show PendingReportDraft;
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../Database/database.dart' show DatabaseException;
@@ -34,7 +37,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   Future<void> pickPhotos({
     ReportPhotoSource source = ReportPhotoSource.gallery,
   }) async {
-    if (!active || busy || mediaPicker == null || confirmed != null) return;
+    if (!active || busy || mediaPicker == null || confirmed != null || queued != null) return;
     pickingPhotos = true;
     evidenceError = null;
     notifyListeners();
@@ -92,7 +95,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   }
 
   void acceptRecoveredPhotos() {
-    if (!active || busy || confirmed != null) return;
+    if (!active || busy || confirmed != null || queued != null) return;
     if (_photos.length + _recoveredPhotos.length > ReportPhoto.maxPhotos) {
       evidenceError = 'photoLimit';
     } else {
@@ -107,7 +110,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   }
 
   void discardRecoveredPhotos() {
-    if (!active || busy || confirmed != null) return;
+    if (!active || busy || confirmed != null || queued != null) return;
     _recoveredPhotos = const [];
     notifyListeners();
   }
@@ -119,7 +122,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
   }
 
   Future<void> captureLocation() async {
-    if (!active || busy || locationSource == null || confirmed != null) return;
+    if (!active || busy || locationSource == null || confirmed != null || queued != null) return;
     final generation = ++_locationGeneration;
     capturingLocation = true;
     reporterLocation = null;
@@ -165,10 +168,11 @@ class ReportSubmissionViewModel extends ChangeNotifier {
       submitting = false,
       unconfirmed = false;
   ReportUiModel? confirmed;
+  PendingReportDraft? queued;
   bool _disposed = false;
   bool get active => !_disposed && sessionActive();
   Future<void> loadCategories() async {
-    if (!active || loading || submitting || confirmed != null) return;
+    if (!active || loading || submitting || confirmed != null || queued != null) return;
     loading = true;
     loadFailed = false;
     notifyListeners();
@@ -195,6 +199,7 @@ class ReportSubmissionViewModel extends ChangeNotifier {
         loading ||
         busy ||
         confirmed != null ||
+        queued != null ||
         (unconfirmed && !retryAcknowledged) ||
         !draft.valid ||
         !categories.any((category) => category.key == draft.categoryKey)) {
@@ -221,6 +226,12 @@ class ReportSubmissionViewModel extends ChangeNotifier {
       confirmed = report;
       onConfirmed?.call(report);
       return true;
+    } on StudentReportQueued catch (saved) {
+      if (active) {
+        queued = saved.draft;
+        unconfirmed = false;
+      }
+      return false;
     } catch (error, stack) {
       if (kDebugMode) {
         // Never log the exception message or payload: they may include report

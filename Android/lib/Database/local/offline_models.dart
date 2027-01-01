@@ -135,6 +135,12 @@ class PendingReportDraft {
   final DateTime updatedAt;
 
   bool get hasAttachment => photos.isNotEmpty;
+  bool get needsSubmissionCheck =>
+      lastError?.startsWith('submission_uncertain:') ?? false;
+  String? get confirmedReportId =>
+      lastError?.startsWith('server_accepted:') == true
+      ? lastError!.substring('server_accepted:'.length)
+      : null;
 
   factory PendingReportDraft.fromRow(Map<String, Object?> row) =>
       PendingReportDraft(
@@ -170,10 +176,7 @@ class PendingReportDraft {
 
 /// Result of attempting to submit a report via `OfflineSyncService`.
 class ReportSubmitOutcome {
-  const ReportSubmitOutcome._({
-    this.submittedReport,
-    this.queuedDraft,
-  });
+  const ReportSubmitOutcome._({this.submittedReport, this.queuedDraft});
 
   const ReportSubmitOutcome.submittedOnline(IncidentReportModel report)
     : this._(submittedReport: report);
@@ -194,11 +197,13 @@ class OutboxFlushSummary {
     required this.syncedReports,
     required this.failedDrafts,
     required this.remainingCount,
+    this.syncedByLocalId = const {},
   });
 
   final List<IncidentReportModel> syncedReports;
   final List<PendingReportDraft> failedDrafts;
   final int remainingCount;
+  final Map<String, IncidentReportModel> syncedByLocalId;
 
   bool get hasFailures => failedDrafts.isNotEmpty;
 }

@@ -67,6 +67,9 @@ class MapController extends ChangeNotifier {
   LatLng? _position;
   bool? isInCampus;
   bool get hasData => _snapshot != null;
+  bool get offline => _snapshot?.offline ?? false;
+  bool get reportsAvailable => _snapshot?.reportsAvailable ?? false;
+  DateTime? get syncedAt => _snapshot?.syncedAt;
   bool get locationEnabled => locationStatus == CampusLocationStatus.live;
   List<BlockPinModel> get pins => _snapshot?.pins ?? const [];
   List<PinReportSummary> get reports => _snapshot?.reports ?? const [];

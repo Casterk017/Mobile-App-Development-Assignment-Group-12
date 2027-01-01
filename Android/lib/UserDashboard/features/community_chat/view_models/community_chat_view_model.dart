@@ -11,6 +11,9 @@ class CommunityChatViewModel extends ChangeNotifier {
     required this.currentAlias,
     required List<ChatMessageUiModel> messages,
     this.sendMessage,
+    this.queueOffline = false,
+    this.retryQueuedMessage,
+    this.removeQueuedMessage,
     this.loadMessages,
     this.loadPage,
     this.reportMessage,
@@ -23,6 +26,9 @@ class CommunityChatViewModel extends ChangeNotifier {
        _loading = initialLoading,
        _hasError = initialError;
 
+  final bool queueOffline;
+  final Future<void> Function(String id)? retryQueuedMessage,
+      removeQueuedMessage;
   final String currentStudentId;
   final String currentAlias;
   final Future<ChatMessageUiModel> Function(String text)? sendMessage;
@@ -44,6 +50,8 @@ class CommunityChatViewModel extends ChangeNotifier {
   int _localSequence = 0;
   ChatLiveStatus _liveStatus = ChatLiveStatus.off;
 
+  bool offline = false;
+  DateTime? syncedAt;
   bool get demoMode => sendMessage == null;
   bool get loading => _loading;
   bool get hasError => _hasError;
@@ -89,6 +97,7 @@ class CommunityChatViewModel extends ChangeNotifier {
   Future<bool> send(String text) async {
     final trimmed = text.trim();
     if (_disposed ||
+        (offline && !queueOffline) ||
         _loading ||
         _loadingOlder ||
         _sending ||
@@ -109,7 +118,12 @@ class CommunityChatViewModel extends ChangeNotifier {
             )
           : await sendMessage!(trimmed);
       if (_disposed) return false;
-      receiveMessage(message);
+      final latest = _messages.where((m) => m.id == message.id);
+      if (message.delivery != MessageDelivery.queued ||
+          latest.isEmpty ||
+          latest.single.delivery == MessageDelivery.queued) {
+        receiveMessage(message);
+      }
       return true;
     } catch (_) {
       return false;
@@ -169,6 +183,8 @@ class CommunityChatViewModel extends ChangeNotifier {
     try {
       final page = await _page();
       if (!_disposed) {
+        offline = page.offline;
+        syncedAt = page.syncedAt;
         _commit(page.messages);
         _hasOlder = page.hasOlder;
         _olderError = false;
@@ -207,6 +223,8 @@ class CommunityChatViewModel extends ChangeNotifier {
       do {
         page = await _page(cursor);
         if (_disposed) return;
+        offline = page.offline;
+        syncedAt = page.syncedAt;
         final sorted = List<ChatMessageUiModel>.of(page.messages)
           ..sort(_compare);
         if (page.hasOlder && sorted.isEmpty) {

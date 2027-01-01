@@ -84,259 +84,267 @@ class DashboardPage extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       minimumSize: const Size(44, 44),
     );
-    return Container(
-      key: const ValueKey('home-gradient-header'),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [headerStart, Color(0xFF098B69)]
-              : const [headerStart, Color(0xFF0BA67B)],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
-        child: Column(
-          children: [
-            Row(
-              key: const ValueKey('home-brand-row'),
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.verified_user_outlined,
-                          color: Colors.white,
-                          size: 30,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'CampusSafe',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (onOpenNotifications != null) ...[
-                  IconButton.outlined(
-                    key: const ValueKey('student-notifications'),
-                    onPressed: onOpenNotifications,
-                    style: buttonStyle,
-                    tooltip: '${s.t("notifications")} ($unreadNotifications)',
-                    icon: UnreadBadge(
-                      count: unreadNotifications,
-                      child: const Icon(
-                        Icons.notifications_none_rounded,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                IconButton.outlined(
-                  key: const ValueKey('student-settings'),
-                  onPressed: onOpenSettings,
-                  tooltip: s.t('settings'),
-                  style: buttonStyle,
-                  icon: const Icon(Icons.settings_outlined, size: 24),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          key: const ValueKey('home-gradient-header'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? const [headerStart, Color(0xFF098B69)]
+                  : const [headerStart, Color(0xFF0BA67B)],
             ),
-            const SizedBox(height: 18),
-            Row(
-              key: const ValueKey('dashboard-welcome-panel'),
-              children: [
-                Theme(
-                  data: theme.copyWith(
-                    colorScheme: theme.colorScheme.copyWith(
-                      primaryContainer: Colors.white.withValues(alpha: .22),
-                      onPrimaryContainer: Colors.white,
-                      outlineVariant: Colors.white.withValues(alpha: .12),
-                    ),
-                  ),
-                  child: StudentProfileAvatar(
-                    key: const ValueKey('home-avatar'),
-                    name: username,
-                    url: avatarUrl,
-                    radius: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          child: Row(
+            key: const ValueKey('home-brand-row'),
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        s.t('homeWelcomeBack'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: .92),
-                          fontSize: 14,
-                        ),
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        color: Colors.white,
+                        size: 30,
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(width: 10),
                       Text(
-                        username,
-                        key: const ValueKey('dashboard-user-name'),
-                        style: theme.textTheme.titleLarge?.copyWith(
+                        'CampusSafe',
+                        style: theme.textTheme.headlineSmall?.copyWith(
                           color: Colors.white,
-                          fontSize: 22,
-                          height: 1.2,
+                          fontSize: 24,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              if (onOpenNotifications != null) ...[
+                IconButton.outlined(
+                  key: const ValueKey('student-notifications'),
+                  onPressed: onOpenNotifications,
+                  style: buttonStyle,
+                  tooltip: '${s.t("notifications")} ($unreadNotifications)',
+                  icon: UnreadBadge(
+                    count: unreadNotifications,
+                    child: const Icon(
+                      Icons.notifications_none_rounded,
+                      size: 24,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
               ],
-            ),
-          ],
+              IconButton.outlined(
+                key: const ValueKey('student-settings'),
+                onPressed: onOpenSettings,
+                tooltip: s.t('settings'),
+                style: buttonStyle,
+                icon: const Icon(Icons.settings_outlined, size: 24),
+              ),
+            ],
+          ),
         ),
-      ),
+        Padding(
+          key: const ValueKey('home-profile-section'),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            key: const ValueKey('dashboard-welcome-panel'),
+            children: [
+              StudentProfileAvatar(
+                key: const ValueKey('home-avatar'),
+                name: username,
+                url: avatarUrl,
+                radius: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      s.t('homeWelcomeBack'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      username,
+                      key: const ValueKey('dashboard-user-name'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 18,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
   Widget _mapCanvas(BuildContext context) {
     final s = CampusStrings.of(context);
     final colors = Theme.of(context).colorScheme;
-    return Stack(
-      key: const ValueKey('home-map-canvas'),
-      fit: StackFit.expand,
-      children: [
-        CampusMapFrame(map: map, mapBuilder: mapBuilder, showHeading: false),
-        Positioned(
-          top: 38,
-          left: 12,
-          // Reserve the fullscreen touch target, including at enlarged text sizes.
-          right: 72,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: IgnorePointer(
-              child: Container(
-                key: const ValueKey('map-report-guide'),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: colors.surface.withValues(alpha: .96),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .10),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          key: const ValueKey('home-map-canvas'),
+          fit: StackFit.expand,
+          children: [
+            CampusMapFrame(
+              map: map,
+              mapBuilder: mapBuilder,
+              showHeading: false,
+            ),
+            Positioned(
+              top: 12,
+              left: 12,
+              // Reserve the fullscreen touch target, including at enlarged text sizes.
+              right: 72,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IgnorePointer(
+                  child: Container(
+                    key: const ValueKey('map-report-guide'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on,
-                      color: Color(0xFFE5252A),
-                      size: 18,
+                    decoration: BoxDecoration(
+                      color: colors.surface.withValues(alpha: .96),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: .10),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        s.t('homeMapInstruction'),
-                        key: const ValueKey('map-report-instruction'),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontSize: 11,
-                              height: 1.2,
-                              fontWeight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          color: Color(0xFFE5252A),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            s.t('homeMapInstruction'),
+                            key: const ValueKey('map-report-instruction'),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  fontSize: 11,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSurface,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            if (onOpenMap != null)
+              Positioned(
+                top: 8,
+                right: 10,
+                child: Material(
+                  color: colors.surface,
+                  elevation: 1,
+                  borderRadius: BorderRadius.circular(12),
+                  child: IconButton(
+                    key: const ValueKey('open-campus-map'),
+                    tooltip: s.t('openCampusMap'),
+                    style: IconButton.styleFrom(side: BorderSide.none),
+                    onPressed: onOpenMap,
+                    icon: Icon(
+                      Icons.open_in_full,
+                      size: 21,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
-        if (onOpenMap != null)
-          Positioned(
-            top: 34,
-            right: 10,
-            child: Material(
-              color: colors.surface,
-              elevation: 1,
-              borderRadius: BorderRadius.circular(12),
-              child: IconButton(
-                key: const ValueKey('open-campus-map'),
-                tooltip: s.t('openCampusMap'),
-                style: IconButton.styleFrom(side: BorderSide.none),
-                onPressed: onOpenMap,
-                icon: Icon(Icons.open_in_full, size: 21, color: colors.primary),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 
   Widget _emergency(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    const urgentRed = Color(0xFFB91C1C);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          TextButton(
-            key: const ValueKey('get-help'),
-            onPressed: () => showSafetyHelp(context, contacts: helpContacts),
-            style: TextButton.styleFrom(
-              foregroundColor: colors.error,
-              minimumSize: const Size(double.infinity, 72),
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
-              shape: RoundedRectangleBorder(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: OutlinedButton(
+        key: const ValueKey('get-help'),
+        onPressed: () => showSafetyHelp(context, contacts: helpContacts),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: urgentRed,
+          side: const BorderSide(color: urgentRed),
+          minimumSize: const Size(double.infinity, 60),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(10),
               ),
+              child: Icon(
+                Icons.phone_in_talk_outlined,
+                size: 20,
+                color: Colors.white,
+              ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: colors.errorContainer,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    Icons.phone_in_talk_outlined,
-                    size: 24,
-                    color: colors.error,
-                  ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                CampusStrings.of(context).t('designNeedHelp'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 16,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    CampusStrings.of(context).t('designNeedHelp'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 17,
-                      color: colors.error,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_rounded, size: 24),
-              ],
+              ),
             ),
-          ),
-          Divider(height: 1, color: colors.outlineVariant),
-        ],
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right_rounded, size: 24, color: Colors.white),
+          ],
+        ),
       ),
     );
   }
@@ -344,7 +352,7 @@ class DashboardPage extends StatelessWidget {
 
 enum _HomePart { map, header, emergency }
 
-/// Paint the map first, extending slightly beneath the solid header.
+/// The compact brand/profile header leaves the remaining height to the map.
 /// Measure the actual header so long names and larger text stay supported.
 class _HomeLayoutDelegate extends MultiChildLayoutDelegate {
   @override
@@ -352,7 +360,7 @@ class _HomeLayoutDelegate extends MultiChildLayoutDelegate {
     final width = BoxConstraints.tightFor(width: size.width);
     final header = layoutChild(_HomePart.header, width);
     final emergency = layoutChild(_HomePart.emergency, width);
-    final mapTop = math.max(0.0, header.height - 26);
+    final mapTop = header.height + 2;
     layoutChild(
       _HomePart.map,
       BoxConstraints.tight(

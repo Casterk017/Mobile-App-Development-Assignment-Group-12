@@ -1,3 +1,16 @@
+import 'package:mobile_app_development_assignment_group_12/Map/features/campus_map/data/campus_map_repository.dart';
+
+import 'dart:async';
+
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/data/student_reports_gateway.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/leaderboard/data/student_leaderboard_gateway.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/leaderboard/models/leaderboard_entry_ui_model.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/community_chat/data/student_chat_gateway.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/report_submission/data/student_report_submission_gateway.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/report_submission/models/report_draft.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/report_submission/view_models/report_submission_view_model.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/student_offline.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -17,6 +30,15 @@ class _FakeAuthService extends AuthService {
 }
 
 class _FakeLeaderboardService extends LeaderboardService {
+  @override
+  Future<List<LeaderboardRecord>> getStudentLeaderboard(
+    DbRankingPeriod period, {
+    int limit = 20,
+  }) async {
+    if (nextError != null) throw nextError!;
+    return const [];
+  }
+
   LeaderboardRecord? monthly;
   LeaderboardRecord? allTime;
   Object? nextError;
@@ -29,6 +51,14 @@ class _FakeLeaderboardService extends LeaderboardService {
 }
 
 class _FakePinService extends PinService {
+  @override
+  Future<List<PinReportSummaryRecord>> getPinReportSummaries({
+    String? pinId,
+  }) async {
+    if (nextError != null) throw nextError!;
+    return const [];
+  }
+
   List<PresetPinRecord> pins = const [];
   CampusBoundsModel? bounds;
   Object? nextError;
@@ -58,6 +88,16 @@ class _FakeCategoryService extends CategoryService {
 }
 
 class _FakeChatService extends ChatService {
+  @override
+  Future<ChatChannelModel> getCommunityChannel() async {
+    if (nextError != null) throw nextError!;
+    return ChatChannelModel(
+      id: 'room',
+      type: ChatChannelType.community,
+      createdAt: DateTime.utc(2026),
+    );
+  }
+
   List<ChatMessageRecord> messages = const [];
   Object? nextError;
 
@@ -74,6 +114,11 @@ class _FakeChatService extends ChatService {
 }
 
 class _FakeReportService extends ReportService {
+  IncidentReportModel? knownReport;
+  @override
+  Future<IncidentReportModel?> getReportById(String reportId) async =>
+      knownReport;
+
   PaginatedResult<IncidentReportModel>? nextPage;
   Object? getError;
 
@@ -82,7 +127,8 @@ class _FakeReportService extends ReportService {
   Future<IncidentReportModel> Function(
     String title,
     List<ReportAttachmentUpload> attachments,
-  )? onSubmit;
+  )?
+  onSubmit;
 
   @override
   Future<PaginatedResult<IncidentReportModel>> getMyReports({
@@ -181,6 +227,21 @@ IncidentReportModel _makeReport({
     ),
   ],
 );
+
+class _FailingCache extends OfflineCacheService {
+  _FailingCache(this.delegate);
+  final OfflineCacheService delegate;
+  bool fail = true;
+  @override
+  Future<void> upsertCachedReport(
+    String userId,
+    IncidentReportModel report, {
+    DateTime? syncedAt,
+  }) async {
+    if (fail) throw const FileSystemException('disk unavailable');
+    await delegate.upsertCachedReport(userId, report, syncedAt: syncedAt);
+  }
+}
 
 void main() {
   sqfliteFfiInit();
@@ -330,7 +391,9 @@ void main() {
       expect(cachedBounds.isFromCache, isTrue);
       expect(cachedBounds.data.contains(2.3410, 111.8450), isTrue);
       expect(cachedPins.isFromCache, isTrue);
-      expect(cachedPins.data.single.imageUrls, ['https://example.com/block5.jpg']);
+      expect(cachedPins.data.single.imageUrls, [
+        'https://example.com/block5.jpg',
+      ]);
       expect(cachedCategories.isFromCache, isTrue);
       expect(cachedCategories.data.single.categoryKey, 'facilities');
     });
@@ -352,7 +415,9 @@ void main() {
 
       await expectLater(
         () => cacheService.getCampusBounds(),
-        throwsA(isA<DatabaseException>().having((e) => e.code, 'code', '42501')),
+        throwsA(
+          isA<DatabaseException>().having((e) => e.code, 'code', '42501'),
+        ),
       );
     });
 
@@ -379,8 +444,11 @@ void main() {
           channelType: ChatChannelType.adminSuperAdmin,
         ),
         throwsA(
-          isA<DatabaseException>()
-              .having((e) => e.code, 'code', 'cache_scope_denied'),
+          isA<DatabaseException>().having(
+            (e) => e.code,
+            'code',
+            'cache_scope_denied',
+          ),
         ),
       );
     });
@@ -465,42 +533,48 @@ void main() {
       expect(prunedUpdates, isEmpty);
     });
 
-    test('caps cached_messages to latest maxMessagesPerChannel per channel', () async {
-      chatService.messages = [
-        for (var i = 1; i <= 8; i++)
-          ChatMessageRecord(
-            id: 'm-$i',
-            channelId: 'chan-comm',
-            senderId: 'user-a',
-            senderAlias: 'Quiet Oak',
-            senderRole: UserRole.user,
-            body: 'Message $i',
-            sentAt: DateTime.utc(2026, 12, 30, 9, i),
-          ),
-      ];
+    test(
+      'caps cached_messages to latest maxMessagesPerChannel per channel',
+      () async {
+        chatService.messages = [
+          for (var i = 1; i <= 8; i++)
+            ChatMessageRecord(
+              id: 'm-$i',
+              channelId: 'chan-comm',
+              senderId: 'user-a',
+              senderAlias: 'Quiet Oak',
+              senderRole: UserRole.user,
+              body: 'Message $i',
+              sentAt: DateTime.utc(2026, 12, 30, 9, i),
+            ),
+        ];
 
-      await cacheService.getChannelMessages(
-        userId: 'user-a',
-        channelId: 'chan-comm',
-        channelType: ChatChannelType.community,
-        limit: 10,
-      );
+        await cacheService.getChannelMessages(
+          userId: 'user-a',
+          channelId: 'chan-comm',
+          channelType: ChatChannelType.community,
+          limit: 10,
+        );
 
-      chatService.nextError = const SocketException('No internet');
-      final cached = await cacheService.getChannelMessages(
-        userId: 'user-a',
-        channelId: 'chan-comm',
-        channelType: ChatChannelType.community,
-        limit: 10,
-      );
+        chatService.nextError = const SocketException('No internet');
+        final cached = await cacheService.getChannelMessages(
+          userId: 'user-a',
+          channelId: 'chan-comm',
+          channelType: ChatChannelType.community,
+          limit: 10,
+        );
 
-      expect(cached.isFromCache, isTrue);
-      // Retained latest 5 messages (m-4..m-8), returned oldest-to-newest
-      expect(
-        cached.data.map((m) => m.id).toList(),
-        ['m-4', 'm-5', 'm-6', 'm-7', 'm-8'],
-      );
-    });
+        expect(cached.isFromCache, isTrue);
+        // Retained latest 5 messages (m-4..m-8), returned oldest-to-newest
+        expect(cached.data.map((m) => m.id).toList(), [
+          'm-4',
+          'm-5',
+          'm-6',
+          'm-7',
+          'm-8',
+        ]);
+      },
+    );
   });
 
   group('Offline Outbox, Locked FIFO Flush & Privacy Wipe', () {
@@ -593,11 +667,13 @@ void main() {
 
       // Verify synced reports were upserted into cached_reports
       reportService.getError = const SocketException('Offline again');
-      final cachedReports = await cacheService.getMyReportsPage(userId: 'user-a');
-      expect(
-        cachedReports.data.items.map((r) => r.title).toSet(),
-        {'First offline report', 'Second offline report'},
+      final cachedReports = await cacheService.getMyReportsPage(
+        userId: 'user-a',
       );
+      expect(cachedReports.data.items.map((r) => r.title).toSet(), {
+        'First offline report',
+        'Second offline report',
+      });
     });
 
     test('clearUserData wipes user tables and queued photo files without touching other users or shared pins', () async {
@@ -667,11 +743,19 @@ void main() {
       expect(await photoA.exists(), isFalse);
       final db = await offlineDb.open();
       expect(
-        await db.query('cached_reports', where: 'user_id = ?', whereArgs: ['user-a']),
+        await db.query(
+          'cached_reports',
+          where: 'user_id = ?',
+          whereArgs: ['user-a'],
+        ),
         isEmpty,
       );
       expect(
-        await db.query('cached_report_updates', where: 'report_id = ?', whereArgs: ['ra-1']),
+        await db.query(
+          'cached_report_updates',
+          where: 'report_id = ?',
+          whereArgs: ['ra-1'],
+        ),
         isEmpty,
       );
 
@@ -742,14 +826,16 @@ void main() {
       expect(await localFile2.exists(), isFalse);
     });
 
-    test('upgrades existing v1 SQLite database to v2 with avatar columns intact', () async {
-      final upgradeDbPath = '${tempDir.path}/legacy_v1.db';
-      final legacyDb = await databaseFactoryFfi.openDatabase(
-        upgradeDbPath,
-        options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, version) async {
-            await db.execute('''
+    test(
+      'upgrades existing v1 SQLite database to v2 with avatar columns intact',
+      () async {
+        final upgradeDbPath = '${tempDir.path}/legacy_v1.db';
+        final legacyDb = await databaseFactoryFfi.openDatabase(
+          upgradeDbPath,
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (db, version) async {
+              await db.execute('''
               CREATE TABLE cached_profile (
                 user_id TEXT PRIMARY KEY,
                 email TEXT NOT NULL,
@@ -767,40 +853,653 @@ void main() {
                 synced_at TEXT NOT NULL
               )
             ''');
-            await db.insert('cached_profile', {
-              'user_id': 'legacy-user',
-              'email': 'legacy@student.uts.edu.my',
-              'display_name': 'Legacy Student',
-              'public_alias': 'LegacyAlias',
-              'role': 'user',
-              'created_at': now.toUtc().toIso8601String(),
-              'updated_at': now.toUtc().toIso8601String(),
-              'synced_at': now.toUtc().toIso8601String(),
-            });
-          },
+              await db.insert('cached_profile', {
+                'user_id': 'legacy-user',
+                'email': 'legacy@student.uts.edu.my',
+                'display_name': 'Legacy Student',
+                'public_alias': 'LegacyAlias',
+                'role': 'user',
+                'created_at': now.toUtc().toIso8601String(),
+                'updated_at': now.toUtc().toIso8601String(),
+                'synced_at': now.toUtc().toIso8601String(),
+              });
+            },
+          ),
+        );
+        await legacyDb.close();
+
+        final upgraded = OfflineDatabase.custom(
+          databaseFactory: databaseFactoryFfi,
+          databasePath: upgradeDbPath,
+        );
+        try {
+          final db = await upgraded.open();
+          final rows = await db.query(
+            'cached_profile',
+            where: 'user_id = ?',
+            whereArgs: ['legacy-user'],
+          );
+          expect(rows, hasLength(1));
+          expect(rows.first.containsKey('avatar_url'), isTrue);
+          expect(rows.first.containsKey('avatar_local_path'), isTrue);
+          expect(rows.first['avatar_url'], isNull);
+          expect(rows.first['avatar_local_path'], isNull);
+        } finally {
+          await upgraded.close();
+        }
+      },
+    );
+  });
+  group('Student UI guarded offline integration', () {
+    test('opening the signed-in app prepares categories and pin locations before any report form', () async {
+      pinService.bounds = CampusBoundsModel(
+        minLat: 2.3400,
+        maxLat: 2.3428,
+        minLng: 111.8415,
+        maxLng: 111.8505,
+        updatedAt: now,
+      );
+      pinService.pins = const [
+        PresetPinRecord(
+          id: 'office',
+          blockName: 'Administration Block',
+          sectionTitle: 'Office',
+          description: 'Main office',
+          lat: 2.341,
+          lng: 111.845,
+          imageUrls: ['https://campus.test/office.jpg'],
+        ),
+      ];
+      categoryService.categories = [
+        CategoryMappingModel(
+          categoryKey: 'facilities',
+          displayLabel: 'Facilities',
+          department: AdminDepartment.facilities,
+          isActive: true,
+          createdAt: now,
+        ),
+      ];
+      var online = true;
+      final safe = OfflineSyncService(
+        reportService: reportService,
+        cacheService: cacheService,
+        pendingQueue: queue,
+        safeMode: true,
+        currentUserId: () => 'user-a',
+        onlineProbe: () async => online,
+      );
+      final services = StudentOfflineServices(
+        cache: cacheService,
+        queue: queue,
+        sync: safe,
+        currentUserId: () => 'user-a',
+      );
+      final controller = StudentOutboxController(
+        studentId: 'user-a',
+        services: services,
+        onSynced: (_) {},
+        pollInterval: const Duration(hours: 1),
+      );
+      await controller.synchronize();
+      controller.dispose();
+      await offlineDb.close();
+      online = false;
+      pinService.nextError = const SocketException('offline');
+      categoryService.nextError = const SocketException('offline');
+      final repository = CampusMapRepository(
+        service: pinService,
+        cache: cacheService,
+        currentStudentId: () => 'user-a',
+      );
+      final map = await repository.load();
+      expect(map.offline, isTrue);
+      expect(map.pins.single.blockName, 'Administration Block');
+      expect(map.pins.single.imageUrls, ['https://campus.test/office.jpg']);
+      final gateway = SupabaseStudentReportSubmissionGateway(
+        reports: reportService,
+        offlineServices: services,
+        currentStudentId: () => 'user-a',
+      );
+      expect((await gateway.categories('user-a')).single.key, 'facilities');
+      for (final source in ['Home', 'Full map']) {
+        final vm = ReportSubmissionViewModel(
+          studentId: 'user-a',
+          gateway: gateway,
+          sessionActive: () => true,
+        );
+        await vm.loadCategories();
+        expect(vm.loadFailed, isFalse);
+        final pin = map.pins.single;
+        await vm.submit(
+          ReportDraft(
+            title: '$source offline report',
+            categoryKey: 'facilities',
+            pinId: pin.id,
+            location: '${pin.blockName} - ${pin.sectionTitle}',
+            description: 'Broken light',
+          ),
+        );
+        expect(vm.queued, isNotNull);
+        expect(vm.queued!.pinId, 'office');
+        expect(vm.queued!.location, 'Administration Block - Office');
+        expect(vm.queued!.reporterLat, isNull);
+        vm.dispose();
+      }
+      expect(await queue.listForUser('user-a'), hasLength(2));
+      expect(reportService.submittedTitles, isEmpty);
+    });
+
+    test(
+      'background sync does not submit until the app returns to foreground',
+      () async {
+        var foreground = false;
+        final safe = OfflineSyncService(
+          reportService: reportService,
+          cacheService: cacheService,
+          pendingQueue: queue,
+          safeMode: true,
+          currentUserId: () => 'user-a',
+          onlineProbe: () async => true,
+          canSendNow: () => foreground,
+        );
+        await safe.submitReportOrQueue(
+          reporterId: 'user-a',
+          categoryKey: 'facilities',
+          title: 'Waiting',
+          location: 'Library',
+          description: 'Light',
+        );
+        await safe.flushPendingReports('user-a');
+        expect(reportService.submittedTitles, isEmpty);
+        expect(await queue.listForUser('user-a'), hasLength(1));
+        foreground = true;
+        await safe.flushPendingReports('user-a');
+        expect(reportService.submittedTitles, ['Waiting']);
+        expect(await queue.listForUser('user-a'), isEmpty);
+      },
+    );
+
+    test(
+      'offline map keeps cached pins and does not invent report counts',
+      () async {
+        pinService.bounds = CampusBoundsModel(
+          minLat: 2.3400,
+          maxLat: 2.3428,
+          minLng: 111.8415,
+          maxLng: 111.8505,
+          updatedAt: now,
+        );
+        pinService.pins = const [
+          PresetPinRecord(
+            id: 'library',
+            blockName: 'Library',
+            sectionTitle: 'Entrance',
+            description: 'Library entrance',
+            lat: 2.341,
+            lng: 111.845,
+            imageUrls: [],
+          ),
+        ];
+        final repository = CampusMapRepository(
+          service: pinService,
+          currentStudentId: () => 'user-a',
+          cache: cacheService,
+        );
+        expect((await repository.load()).reportsAvailable, isTrue);
+        pinService.nextError = const SocketException('offline');
+        final saved = await repository.load();
+        expect(saved.offline, isTrue);
+        expect(saved.pins.single.id, 'library');
+        expect(saved.reports, isEmpty);
+        expect(saved.reportsAvailable, isFalse);
+        expect(saved.syncedAt, isNotNull);
+      },
+    );
+
+    test('confirmed profile edits retain cached rank and clean replaced avatar files', () async {
+      ProfileModel profile(String name, String url) => ProfileModel(
+        id: 'user-a',
+        email: 'a@student.uts.edu.my',
+        displayName: name,
+        publicAlias: 'Alias',
+        role: UserRole.user,
+        avatarUrl: url,
+        createdAt: now,
+        updatedAt: now,
+      );
+      authService.nextProfile = profile('Before', 'https://example.com/a.jpg');
+      leaderboardService.monthly = const LeaderboardRecord(
+        profileId: 'user-a',
+        rank: 2,
+        publicAlias: 'Alias',
+        points: 40,
+        verifiedContributions: 2,
+      );
+      await cacheService.getProfileAndRanks('user-a');
+      final photo = File('${tempDir.path}/old-profile.image');
+      await photo.writeAsBytes([1, 2, 3]);
+      await cacheService.updateCachedProfileAvatar(
+        userId: 'user-a',
+        avatarUrl: authService.nextProfile!.avatarUrl,
+        avatarLocalPath: photo.path,
+      );
+      await cacheService.updateCachedStudentProfile(
+        profile('After', 'https://example.com/a.jpg'),
+      );
+      authService.nextError = const SocketException('offline');
+      var saved = (await cacheService.getProfileAndRanks('user-a')).data;
+      expect(saved.profile.displayName, 'After');
+      expect(saved.monthlyRank!.rank, 2);
+      expect(saved.avatarLocalPath, photo.path);
+      await cacheService.updateCachedStudentProfile(
+        profile('After', 'https://example.com/b.jpg'),
+      );
+      saved = (await cacheService.getProfileAndRanks('user-a')).data;
+      expect(saved.avatarLocalPath, isNull);
+      expect(saved.monthlyRank!.points, 40);
+      expect(await photo.exists(), isFalse);
+    });
+
+    test(
+      'offline report and photo copies survive reopening, then upload once',
+      () async {
+        var online = false;
+        final safe = OfflineSyncService(
+          reportService: reportService,
+          cacheService: cacheService,
+          pendingQueue: queue,
+          safeMode: true,
+          currentUserId: () => 'user-a',
+          onlineProbe: () async => online,
+        );
+        final outcome = await safe.submitReportOrQueue(
+          reporterId: 'user-a',
+          pinId: 'pin_block_5',
+          categoryKey: 'facilities',
+          title: 'Offline light',
+          location: 'Library',
+          description: 'Broken light',
+          attachments: [
+            ReportAttachmentUpload(
+              fileName: 'lamp.png',
+              bytes: Uint8List.fromList([1, 2, 3]),
+              contentType: 'image/png',
+            ),
+          ],
+        );
+        expect(outcome.isQueuedOffline, isTrue);
+        expect(reportService.submittedTitles, isEmpty);
+        final path = outcome.queuedDraft!.photos.single.localPath;
+        await offlineDb.close();
+        final restored = await queue.listForUser('user-a');
+        expect(restored.single.title, 'Offline light');
+        expect(await File(path).readAsBytes(), [1, 2, 3]);
+        online = true;
+        final result = await safe.flushPendingReports('user-a');
+        expect(result.syncedReports.single.title, 'Offline light');
+        expect(result.syncedByLocalId.keys, contains(restored.single.localId));
+        await safe.flushPendingReports('user-a');
+        expect(reportService.submittedTitles, ['Offline light']);
+        expect(await queue.listForUser('user-a'), isEmpty);
+        expect(await File(path).exists(), isFalse);
+      },
+    );
+
+    test(
+      'lost response is held for review and automatic sync never resends it',
+      () async {
+        reportService.onSubmit = (_, _) async =>
+            throw const SocketException('response lost');
+        final safe = OfflineSyncService(
+          reportService: reportService,
+          cacheService: cacheService,
+          pendingQueue: queue,
+          safeMode: true,
+          currentUserId: () => 'user-a',
+          onlineProbe: () async => true,
+        );
+        final outcome = await safe.submitReportOrQueue(
+          reporterId: 'user-a',
+          categoryKey: 'facilities',
+          title: 'Uncertain',
+          location: 'Library',
+          description: 'Broken',
+        );
+        expect(outcome.queuedDraft!.needsSubmissionCheck, isTrue);
+        await safe.flushPendingReports('user-a');
+        await safe.flushPendingReports('user-a');
+        expect(reportService.submittedTitles, ['Uncertain']);
+        await queue.retryAfterReview(outcome.queuedDraft!.localId, 'user-a');
+        reportService.onSubmit = null;
+        await safe.flushPendingReports('user-a');
+        expect(reportService.submittedTitles, ['Uncertain', 'Uncertain']);
+      },
+    );
+
+    test(
+      'interrupted in-flight upload is never automatically retried on restart',
+      () async {
+        final draft = await queue.enqueue(
+          reporterId: 'user-a',
+          categoryKey: 'facilities',
+          title: 'Interrupted',
+          location: 'Library',
+          description: 'Broken',
+        );
+        await queue.markSyncing(draft.localId);
+        final safe = OfflineSyncService(
+          reportService: reportService,
+          cacheService: cacheService,
+          pendingQueue: queue,
+          safeMode: true,
+          currentUserId: () => 'user-a',
+          onlineProbe: () async => true,
+        );
+        await safe.flushPendingReports('user-a');
+        expect(
+          (await queue.getById(draft.localId))!.needsSubmissionCheck,
+          isTrue,
+        );
+        expect(reportService.submittedTitles, isEmpty);
+      },
+    );
+
+    test('server success stays successful after disk failure and cleanup never resubmits', () async {
+      final failing = _FailingCache(cacheService);
+      final safe = OfflineSyncService(
+        reportService: reportService,
+        cacheService: failing,
+        pendingQueue: queue,
+        safeMode: true,
+        currentUserId: () => 'user-a',
+        onlineProbe: () async => true,
+      );
+      final result = await safe.submitReportOrQueue(
+        reporterId: 'user-a',
+        categoryKey: 'facilities',
+        title: 'Accepted',
+        location: 'Library',
+        description: 'Broken',
+      );
+      expect(result.isSubmittedOnline, isTrue);
+      final pending = (await queue.listForUser('user-a')).single;
+      expect(pending.confirmedReportId, result.submittedReport!.id);
+      reportService.knownReport = result.submittedReport;
+      failing.fail = false;
+      await safe.flushPendingReports('user-a');
+      expect(await queue.listForUser('user-a'), isEmpty);
+      expect(reportService.submittedTitles, ['Accepted']);
+    });
+
+    test('account change during an upload cannot publish or resend another account data', () async {
+      var identity = 'user-a';
+      final response = Completer<IncidentReportModel>();
+      final started = Completer<void>();
+      reportService.onSubmit = (_, _) {
+        started.complete();
+        return response.future;
+      };
+      final safe = OfflineSyncService(
+        reportService: reportService,
+        cacheService: cacheService,
+        pendingQueue: queue,
+        safeMode: true,
+        currentUserId: () => identity,
+        onlineProbe: () async => true,
+      );
+      final request = safe.submitReportOrQueue(
+        reporterId: 'user-a',
+        categoryKey: 'facilities',
+        title: 'Old account',
+        location: 'Library',
+        description: 'Broken',
+      );
+      final rejected = expectLater(request, throwsA(isA<DatabaseException>()));
+      await started.future;
+      identity = 'user-b';
+      response.complete(
+        _makeReport(
+          id: 'old',
+          code: 'UTS-old',
+          userId: 'user-a',
+          status: DbReportStatus.pending,
+          createdAt: now,
         ),
       );
-      await legacyDb.close();
+      await rejected;
+      expect(reportService.submittedTitles, ['Old account']);
+      await safe.flushPendingReports('user-b');
+      expect(reportService.submittedTitles, ['Old account']);
+      expect(await queue.listForUser('user-b'), isEmpty);
+    });
 
-      final upgraded = OfflineDatabase.custom(
-        databaseFactory: databaseFactoryFfi,
-        databasePath: upgradeDbPath,
-      );
-      try {
-        final db = await upgraded.open();
-        final rows = await db.query(
-          'cached_profile',
-          where: 'user_id = ?',
-          whereArgs: ['legacy-user'],
+    test(
+      'guarded cache refuses another account and wrong-owner server rows',
+      () async {
+        final guarded = OfflineCacheService(
+          database: offlineDb,
+          currentUserId: () => 'user-a',
+          reportService: reportService,
         );
-        expect(rows, hasLength(1));
-        expect(rows.first.containsKey('avatar_url'), isTrue);
-        expect(rows.first.containsKey('avatar_local_path'), isTrue);
-        expect(rows.first['avatar_url'], isNull);
-        expect(rows.first['avatar_local_path'], isNull);
-      } finally {
-        await upgraded.close();
-      }
+        await expectLater(
+          guarded.getMyReportsPage(userId: 'user-b'),
+          throwsA(isA<DatabaseException>()),
+        );
+        await expectLater(
+          guarded.upsertCachedReport(
+            'user-a',
+            _makeReport(
+              id: 'wrong',
+              code: 'UTS-wrong',
+              userId: 'user-b',
+              status: DbReportStatus.pending,
+              createdAt: now,
+            ),
+          ),
+          throwsA(isA<DatabaseException>()),
+        );
+        final db = await offlineDb.open();
+        expect(await db.query('cached_reports'), isEmpty);
+      },
+    );
+
+    test(
+      'complete refreshed history removes deleted reports from cache',
+      () async {
+        final a = _makeReport(
+          id: 'a',
+          code: 'UTS-a',
+          userId: 'user-a',
+          status: DbReportStatus.pending,
+          createdAt: now,
+        );
+        final b = _makeReport(
+          id: 'b',
+          code: 'UTS-b',
+          userId: 'user-a',
+          status: DbReportStatus.pending,
+          createdAt: now,
+        );
+        await cacheService.replaceReportsSnapshot('user-a', [a, b]);
+        await cacheService.replaceReportsSnapshot('user-a', [b]);
+        reportService.getError = const SocketException('offline');
+        expect(
+          (await cacheService.getMyReportsPage(userId: 'user-a')).data.items
+              .map((r) => r.id),
+          ['b'],
+        );
+        await cacheService.replaceReportsSnapshot('user-a', []);
+        final db = await offlineDb.open();
+        expect(await db.query('cached_reports'), isEmpty);
+      },
+    );
+
+    test('reports UI adapter restores cached records with partial-history metadata', () async {
+      final item = _makeReport(
+        id: 'a',
+        code: 'UTS-a',
+        userId: 'user-a',
+        status: DbReportStatus.pending,
+        createdAt: now,
+      );
+      reportService.nextPage = PaginatedResult(
+        items: [item],
+        totalCount: 1,
+        hasMore: false,
+        limit: 100,
+        offset: 0,
+      );
+      final adapter = SupabaseStudentReportsGateway(
+        service: reportService,
+        cache: cacheService,
+        currentStudentId: () => 'user-a',
+      );
+      expect((await adapter.load('user-a')).single.id, 'UTS-a');
+      reportService.getError = const SocketException('offline');
+      expect((await adapter.load('user-a')).single.id, 'UTS-a');
+      expect(adapter.readStatusFor('user-a').offline, isTrue);
+      expect(adapter.readStatusFor('user-a').partial, isTrue);
+      expect(adapter.readStatusFor('user-b').offline, isFalse);
+    });
+
+    test(
+      'online chat refresh reconciles deletions and offline chat cannot send',
+      () async {
+        ChatMessageRecord message(String id) => ChatMessageRecord(
+          id: id,
+          channelId: 'room',
+          senderId: 'other',
+          senderAlias: 'Student 1',
+          senderRole: UserRole.user,
+          body: id,
+          sentAt: now,
+        );
+        chatService.messages = [message('deleted'), message('keep')];
+        final adapter = SupabaseStudentChatGateway(
+          service: chatService,
+          cache: cacheService,
+          currentStudentId: () => 'user-a',
+        );
+        final room = await adapter.openCommunity('user-a');
+        await room.load();
+        chatService.messages = [message('keep')];
+        await room.load();
+        chatService.nextError = const SocketException('offline');
+        final reopened = await adapter.openCommunity('user-a');
+        final page = await reopened.load();
+        expect(page.offline, isTrue);
+        expect(page.messages.map((m) => m.id), ['keep']);
+        await expectLater(
+          reopened.send('Cannot send offline'),
+          throwsStateError,
+        );
+        expect(
+          await cacheService.cachedChannelId(
+            'user-b',
+            ChatChannelType.community,
+          ),
+          isNull,
+        );
+        await cacheService.removeCachedSender('user-a', 'other');
+        expect(
+          await cacheService.cachedChannelId(
+            'user-a',
+            ChatChannelType.community,
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'offline ranking adapter restores only the current students saved rank',
+      () async {
+        authService.nextProfile = ProfileModel(
+          id: 'user-a',
+          email: 'a@student.uts.edu.my',
+          displayName: 'A',
+          publicAlias: 'Alias',
+          role: UserRole.user,
+          createdAt: now,
+          updatedAt: now,
+        );
+        leaderboardService.monthly = const LeaderboardRecord(
+          profileId: 'user-a',
+          rank: 4,
+          publicAlias: 'Alias',
+          points: 30,
+          verifiedContributions: 2,
+        );
+        await cacheService.getProfileAndRanks('user-a');
+        authService.nextError = const SocketException('offline');
+        leaderboardService.nextError = const SocketException('offline');
+        final adapter = SupabaseStudentLeaderboardGateway(
+          service: leaderboardService,
+          cache: cacheService,
+          currentStudentId: () => 'user-a',
+        );
+        final snapshot = await adapter.load('user-a');
+        expect(snapshot.offline, isTrue);
+        expect(snapshot.personalOnly, isTrue);
+        expect(snapshot.rankings, isEmpty);
+        expect(snapshot.currentStudentEntries[RankingPeriod.monthly]!.rank, 4);
+      },
+    );
+
+    test('report form gets cached categories and durable queue is not a server confirmation', () async {
+      categoryService.categories = [
+        CategoryMappingModel(
+          categoryKey: 'facilities',
+          displayLabel: 'Facilities',
+          department: AdminDepartment.facilities,
+          isActive: true,
+          createdAt: now,
+        ),
+      ];
+      await cacheService.getActiveReportCategories();
+      categoryService.nextError = const SocketException('offline');
+      final safe = OfflineSyncService(
+        reportService: reportService,
+        cacheService: cacheService,
+        pendingQueue: queue,
+        safeMode: true,
+        currentUserId: () => 'user-a',
+        onlineProbe: () async => false,
+      );
+      final services = StudentOfflineServices(
+        cache: cacheService,
+        queue: queue,
+        sync: safe,
+        currentUserId: () => 'user-a',
+      );
+      final adapter = SupabaseStudentReportSubmissionGateway(
+        reports: reportService,
+        offlineServices: services,
+        currentStudentId: () => 'user-a',
+      );
+      final vm = ReportSubmissionViewModel(
+        studentId: 'user-a',
+        gateway: adapter,
+        sessionActive: () => true,
+      );
+      addTearDown(vm.dispose);
+      await vm.loadCategories();
+      expect(vm.categories.single.key, 'facilities');
+      expect(
+        await vm.submit(
+          const ReportDraft(
+            title: 'Offline',
+            categoryKey: 'facilities',
+            location: 'Library',
+            description: 'Broken light',
+          ),
+        ),
+        isFalse,
+      );
+      expect(vm.queued, isNotNull);
+      expect(vm.confirmed, isNull);
+      expect(vm.unconfirmed, isFalse);
+      expect(reportService.submittedTitles, isEmpty);
     });
   });
 }

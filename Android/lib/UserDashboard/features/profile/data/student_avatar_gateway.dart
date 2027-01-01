@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -95,9 +99,10 @@ abstract class StudentAvatarGateway {
 }
 
 class SupabaseStudentAvatarGateway implements StudentAvatarGateway {
-  SupabaseStudentAvatarGateway({AuthService? service})
+  SupabaseStudentAvatarGateway({AuthService? service, this.cache})
     : _service = service ?? AuthService();
   final AuthService _service;
+  final OfflineCacheService? cache;
   void _checkSession(String id) {
     if (_service.currentUser?.id != id)
       throw StateError('Avatar session changed.');
@@ -123,12 +128,41 @@ class SupabaseStudentAvatarGateway implements StudentAvatarGateway {
       fileName: photo.name,
       contentType: photo.contentType!,
     );
-    return _checked(studentId, result);
+    final checked = _checked(studentId, result);
+    if (cache != null) {
+      File? local;
+      try {
+        await cache!.updateCachedStudentProfile(checked);
+        _checkSession(studentId);
+        final root = await getApplicationSupportDirectory();
+        final safeId = studentId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        local = File(
+          '${root.path}/profile-$safeId-${DateTime.now().microsecondsSinceEpoch}.image',
+        );
+        await local.writeAsBytes(photo.bytes, flush: true);
+        _checkSession(studentId);
+        await cache!.updateCachedProfileAvatar(
+          userId: studentId,
+          avatarUrl: checked.avatarUrl,
+          avatarLocalPath: local.path,
+        );
+      } catch (_) {
+        if (local != null && await local.exists()) await local.delete();
+      }
+    }
+    return checked;
   }
 
   @override
   Future<ProfileModel> remove(String studentId) async {
     _checkSession(studentId);
-    return _checked(studentId, await _service.removeProfileAvatar());
+    final checked = _checked(studentId, await _service.removeProfileAvatar());
+    if (cache != null) {
+      try {
+        await cache!.updateCachedProfileAvatar(userId: studentId);
+        await cache!.updateCachedStudentProfile(checked);
+      } catch (_) {}
+    }
+    return checked;
   }
 }

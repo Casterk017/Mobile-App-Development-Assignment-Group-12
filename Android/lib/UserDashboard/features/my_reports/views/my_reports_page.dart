@@ -1,3 +1,6 @@
+import '../../../app/student_offline.dart';
+import '../widgets/student_outbox_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/app_theme.dart';
@@ -9,7 +12,8 @@ import '../widgets/report_overview.dart';
 import 'report_details_page.dart';
 
 class MyReportsPage extends StatefulWidget {
-  const MyReportsPage({super.key, required this.viewModel});
+  const MyReportsPage({super.key, required this.viewModel, this.outbox});
+  final StudentOutboxController? outbox;
 
   /// Externally owned: the host disposes the ViewModel.
   final MyReportsViewModel viewModel;
@@ -153,18 +157,59 @@ class _MyReportsPageState extends State<MyReportsPage>
                             ),
                             const SizedBox(height: 12),
                             if (vm.offline || (vm.hasError && vm.hasData))
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(
-                                  Icons.cloud_off_outlined,
-                                  size: 20,
-                                ),
-                                title: Text(
-                                  s.t(vm.offline ? 'offline' : 'refreshFailed'),
-                                ),
-                                trailing: TextButton(
-                                  onPressed: vm.refresh,
-                                  child: Text(s.t('retry')),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  key: const ValueKey(
+                                    'reports-offline-summary',
+                                  ),
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_off_outlined,
+                                      size: 17,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        '${s.t(vm.offline ? 'outboxOfflineLabel' : 'refreshFailed')}${vm.lastUpdated == null ? '' : ' \u00b7 ${s.t('outboxUpdated')} ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(vm.lastUpdated!.toLocal()), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}'}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ),
+                                    if (vm.offline)
+                                      IconButton(
+                                        tooltip: s.t('outboxOfflineInfo'),
+                                        onPressed: () => showDialog<void>(
+                                          context: context,
+                                          builder: (context) => AlertDialog(
+                                            title: Text(s.t('offline')),
+                                            content: Text(
+                                              '${s.t('offlineHistoryPartial')}${vm.lastUpdated == null ? '' : '\n\n${s.t('offlineLastSynced')}: ${s.date(vm.lastUpdated!)}'}',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(context),
+                                                child: Text(s.t('close')),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.info_outline,
+                                          size: 19,
+                                        ),
+                                      ),
+                                    IconButton(
+                                      tooltip: s.t('retry'),
+                                      onPressed: vm.refresh,
+                                      icon: const Icon(Icons.refresh, size: 19),
+                                    ),
+                                  ],
                                 ),
                               ),
                             if (vm.loading && vm.hasData)
@@ -240,34 +285,53 @@ class _MyReportsPageState extends State<MyReportsPage>
                                   ],
                                 ),
                               ),
-                            if (_tab == 1)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 2,
-                                  bottom: 8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        s.t('reportsYourReports'),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(child: _HistorySort(vm: vm)),
-                                  ],
-                                ),
-                              )
-                            else
-                              const SizedBox(height: 16),
                           ],
+                        ),
+                      ),
+                    ),
+                    if (widget.outbox != null)
+                      StudentOutboxPanel(controller: widget.outbox!),
+                    SliverToBoxAdapter(
+                      child: ListenableBuilder(
+                        listenable: widget.outbox ?? widget.viewModel,
+                        builder: (context, _) => pad(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_tab == 1)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 2,
+                                    bottom: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          s.t(
+                                            widget.outbox?.drafts.isNotEmpty ==
+                                                    true
+                                                ? 'outboxSubmittedReports'
+                                                : 'reportsYourReports',
+                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(child: _HistorySort(vm: vm)),
+                                    ],
+                                  ),
+                                )
+                              else
+                                const SizedBox(height: 16),
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -1,3 +1,4 @@
+import 'student_offline.dart';
 import '../features/profile/data/student_avatar_gateway.dart';
 import '../features/profile/models/student_avatar_photo.dart';
 
@@ -53,7 +54,9 @@ class StudentShell extends StatefulWidget {
     this.chatSession,
     this.activityGateway,
     this.activityPreferences,
+    this.outbox,
   }) : assert(map == null || mapBuilder == null);
+  final StudentOutboxController? outbox;
   final String username;
   final bool dataConnected;
   final bool? reportsConnected;
@@ -251,7 +254,10 @@ class StudentShellState extends State<StudentShell> {
                     mapBuilder: widget.mapBuilder,
                   ),
                   (widget.reportsConnected ?? widget.dataConnected)
-                      ? MyReportsPage(viewModel: widget.reportsViewModel)
+                      ? MyReportsPage(
+                          viewModel: widget.reportsViewModel,
+                          outbox: widget.outbox,
+                        )
                       : pending(),
                   !widget.dataConnected && widget.chatSession == null
                       ? pending()
