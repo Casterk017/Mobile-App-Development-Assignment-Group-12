@@ -8,7 +8,9 @@ import 'package:mobile_app_development_assignment_group_12/UserDashboard/app/stu
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/data/student_reports_gateway.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/models/report_ui_model.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/my_reports/view_models/my_reports_view_model.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/notifications/data/local_notification_service.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/notifications/data/student_activity_gateway.dart';
+import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/notifications/models/student_popup_event.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/notifications/view_models/student_activity_controller.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/notifications/widgets/unread_badge.dart';
 import 'package:mobile_app_development_assignment_group_12/UserDashboard/features/community_chat/widgets/chat_destination_tile.dart';
@@ -616,4 +618,146 @@ void main() {
     await tester.pumpAndSettle();
     await auth.events.close();
   });
+
+  testWidgets(
+    'live report & chat updates show popup banner and trigger OS notifier without startup spam',
+    (tester) async {
+      final auth = ChatTestAuth();
+      final history = ReportsFake();
+      // Pre-existing unread report & chat message should NOT pop up on startup.
+      history.records = [report(updated: false)];
+      gateway.add('community', 1);
+
+      final osAlerts = <({int id, String title, String body})>[];
+      var permissionCalls = 0;
+      final notifier = _FakeSystemNotifier(
+        onPermission: () => permissionCalls++,
+        onShow: (id, title, body) =>
+            osAlerts.add((id: id, title: title, body: body)),
+      );
+
+      await tester.pumpWidget(
+        MyApp(
+          auth: auth,
+          reportsGateway: history,
+          activityGateway: gateway,
+          systemNotifier: notifier,
+          accountPreferences: (id) => StudentPreferences(
+            studentId: id,
+            readString: (k) async => null,
+            writeString: (k, v) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(permissionCalls, 1);
+      expect(find.byKey(const ValueKey('student-notification-popup')), findsNothing);
+      expect(osAlerts, isEmpty);
+
+      // 1) New live report status transition pops up both in-app banner & OS notifier.
+      history.records = [report(updated: true)];
+      gateway.changed!();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('student-notification-popup')),
+        findsOneWidget,
+      );
+      expect(osAlerts, hasLength(1));
+      expect(osAlerts.last.title, contains('R-0123'));
+
+      // Tapping the report popup opens ReportDetailsPage and dismisses the banner.
+      await tester.tap(find.byKey(const ValueKey('student-notification-popup')));
+      await tester.pumpAndSettle();
+      expect(find.text('Broken walkway light'), findsWidgets);
+      expect(find.byKey(const ValueKey('student-notification-popup')), findsNothing);
+
+      // Return to Home tab.
+      await tester.tap(find.byType(BackButton).first);
+      await tester.pumpAndSettle();
+
+      // 2) New incoming chat message triggers chat popup & OS notifier.
+      gateway.add('security', 2);
+      gateway.changed!();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('student-notification-popup')),
+        findsOneWidget,
+      );
+      expect(osAlerts, hasLength(2));
+      expect(osAlerts.last.title, 'Security Support');
+
+      // Dismiss cleanly via close button.
+      await tester.tap(
+        find.byKey(const ValueKey('dismiss-notification-popup')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('student-notification-popup')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await auth.events.close();
+    },
+  );
+
+  test('chat popup is suppressed when the room is already open', () async {
+    final reports = MyReportsViewModel(
+      currentStudentId: 'account-a',
+      reports: const [],
+    );
+    final controller = StudentActivityController(
+      studentId: 'account-a',
+      reports: reports,
+      gateway: gateway,
+      read: (_) async => null,
+      write: (_, __) async {},
+    );
+    final emitted = <StudentPopupEvent>[];
+    final sub = controller.popups.listen(emitted.add);
+
+    await controller.ready;
+    expect(emitted, isEmpty);
+
+    // Open 'facilities' room, then receive a new message there -> suppressed!
+    controller.openRoom('facilities');
+    await Future<void>.delayed(Duration.zero);
+    gateway.add('facilities', 1);
+    await controller.refresh();
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, isEmpty);
+
+    // Message in a different room ('security') -> emits popup!
+    gateway.add('security', 2);
+    await controller.refresh();
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, hasLength(1));
+    expect(emitted.single.kind, StudentPopupKind.chatMessage);
+    expect(emitted.single.roomKey, 'security');
+
+    await sub.cancel();
+    controller.dispose();
+    reports.dispose();
+  });
+}
+
+class _FakeSystemNotifier implements StudentSystemNotifier {
+  _FakeSystemNotifier({required this.onPermission, required this.onShow});
+
+  final VoidCallback onPermission;
+  final void Function(int id, String title, String body) onShow;
+
+  @override
+  Future<void> ensurePermission() async => onPermission();
+
+  @override
+  Future<void> show({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) async => onShow(id, title, body);
 }

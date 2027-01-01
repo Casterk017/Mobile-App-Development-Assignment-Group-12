@@ -11,6 +11,7 @@ import 'dart:async';
 import 'app/student_read_status.dart';
 import 'app/student_offline.dart';
 
+import 'features/notifications/data/local_notification_service.dart';
 import 'features/notifications/data/student_activity_gateway.dart';
 
 import 'package:flutter/material.dart';
@@ -85,6 +86,15 @@ Future<void> main() async {
       ? StudentOfflineServices.device()
       : null;
   final offlineCache = offlineServices?.cache;
+  final systemNotifier =
+      !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+      ? LocalNotificationService()
+      : null;
+  if (systemNotifier != null) {
+    unawaited(systemNotifier.initialize());
+  }
   StudentAuthGateway? auth;
   try {
     auth = await connectStudentAuth(cache: offlineCache);
@@ -120,6 +130,7 @@ Future<void> main() async {
               ),
             ),
       activityGateway: SupabaseStudentActivityGateway(),
+      systemNotifier: systemNotifier,
       profileGateway: SupabaseStudentProfileGateway(cache: offlineCache),
       avatarGateway: SupabaseStudentAvatarGateway(cache: offlineCache),
       avatarPicker: DeviceStudentAvatarPicker(),
@@ -149,6 +160,7 @@ class MyApp extends StatefulWidget {
     this.leaderboardGateway,
     this.chatGateway,
     this.activityGateway,
+    this.systemNotifier,
     this.profileGateway,
     this.avatarGateway,
     this.avatarPicker,
@@ -173,6 +185,7 @@ class MyApp extends StatefulWidget {
   final StudentLeaderboardGateway? leaderboardGateway;
   final StudentChatGateway? chatGateway;
   final StudentActivityGateway? activityGateway;
+  final StudentSystemNotifier? systemNotifier;
   final StudentProfileGateway? profileGateway;
   final StudentAvatarGateway? avatarGateway;
   final StudentAvatarPicker? avatarPicker;
@@ -875,6 +888,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   _accountUi == null || widget.activityGateway == null
                   ? null
                   : _preferencesFor(_accountUi!.id),
+              systemNotifier: _accountUi == null ? null : widget.systemNotifier,
               rankingConnected:
                   _accountUi == null || widget.leaderboardGateway != null,
               onOpenMap: _accountUi == null ? null : widget.campusMapOpener,

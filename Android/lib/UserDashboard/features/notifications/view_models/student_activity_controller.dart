@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../my_reports/models/report_ui_model.dart';
 import '../../my_reports/view_models/my_reports_view_model.dart';
 import '../data/student_activity_gateway.dart';
+import '../models/student_popup_event.dart';
 import '../../community_chat/models/chat_message_ui_model.dart';
 
 class ReportNotice {
@@ -47,10 +48,18 @@ class StudentActivityController extends ChangeNotifier
   String get _key => 'campussafe.student.$studentId.activity.v1';
   final _positions = <String, MessagePosition>{};
   final _seenNotices = <String>{};
+  final _knownNoticeIds = <String>{};
+  final _knownRoomMessageIds = <String, String>{};
+  final _knownRoomUnreadCounts = <String, int>{};
+  final _popups = StreamController<StudentPopupEvent>.broadcast();
+  bool _storageLoaded = false;
+  bool _reportBaselineCaptured = false;
+  bool _chatBaselineCaptured = false;
   Map<String, int> _counts = {};
   Map<String, ChatMessageUiModel?> _previews = {};
   bool hasInboxPreviews = false;
   bool previewError = false;
+  Stream<StudentPopupEvent> get popups => _popups.stream;
   ChatMessageUiModel? previewFor(String room) => _previews[room];
   bool hasPreviewFor(String room) => _previews.containsKey(room);
   bool _closed = false, _foreground = true, _busy = false, _again = false;
@@ -108,6 +117,8 @@ class StudentActivityController extends ChangeNotifier
       storageError = true;
     }
     if (_closed) return;
+    _storageLoaded = true;
+    _syncReportPopups();
     loading = false;
     notifyListeners();
     if (_foreground) _connect();
@@ -115,7 +126,79 @@ class StudentActivityController extends ChangeNotifier
   }
 
   void _reportsChanged() {
-    if (!_closed) notifyListeners();
+    if (_closed) return;
+    _syncReportPopups();
+    notifyListeners();
+  }
+
+  void _syncReportPopups() {
+    if (!_storageLoaded || reports.loading) return;
+    final current = notifications;
+    if (!_reportBaselineCaptured) {
+      for (final notice in current) {
+        _knownNoticeIds.add(notice.id);
+      }
+      _reportBaselineCaptured = true;
+      return;
+    }
+    for (final notice in current.reversed) {
+      if (_knownNoticeIds.add(notice.id) && isUnread(notice)) {
+        _emitPopup(StudentPopupEvent.reportUpdate(notice));
+      }
+    }
+  }
+
+  void _syncChatPopups({
+    required Map<String, int> counts,
+    required Map<String, ChatMessageUiModel?> previews,
+    required bool hasPreviews,
+  }) {
+    if (!_chatBaselineCaptured) {
+      for (final entry in previews.entries) {
+        final msg = entry.value;
+        if (msg != null) _knownRoomMessageIds[entry.key] = msg.id;
+      }
+      _knownRoomUnreadCounts
+        ..clear()
+        ..addAll(counts);
+      _chatBaselineCaptured = true;
+      return;
+    }
+
+    if (hasPreviews) {
+      for (final entry in previews.entries) {
+        final roomKey = entry.key;
+        final msg = entry.value;
+        if (msg == null) continue;
+        final prevId = _knownRoomMessageIds[roomKey];
+        _knownRoomMessageIds[roomKey] = msg.id;
+        final unreadCount = counts[roomKey] ?? 0;
+        if (prevId != msg.id &&
+            msg.senderId != studentId &&
+            unreadCount > 0 &&
+            _openRoom != roomKey) {
+          _emitPopup(
+            StudentPopupEvent.chatMessage(roomKey: roomKey, message: msg),
+          );
+        }
+      }
+    } else {
+      for (final entry in counts.entries) {
+        final roomKey = entry.key;
+        final prevCount = _knownRoomUnreadCounts[roomKey] ?? 0;
+        if (entry.value > prevCount && _openRoom != roomKey) {
+          _emitPopup(StudentPopupEvent.chatMessage(roomKey: roomKey));
+        }
+      }
+    }
+    _knownRoomUnreadCounts
+      ..clear()
+      ..addAll(counts);
+  }
+
+  void _emitPopup(StudentPopupEvent event) {
+    if (_closed || _popups.isClosed) return;
+    _popups.add(event);
   }
 
   void markNotificationsRead(Iterable<ReportNotice> notices) {
@@ -227,6 +310,11 @@ class StudentActivityController extends ChangeNotifier
           hasInboxPreviews = true;
           previewError = failedPreview;
         }
+        _syncChatPopups(
+          counts: counts,
+          previews: previews,
+          hasPreviews: previewGateway != null,
+        );
         hasError = false;
         loading = false;
         notifyListeners();
@@ -310,6 +398,7 @@ class StudentActivityController extends ChangeNotifier
   void dispose() {
     _closed = true;
     _disconnect();
+    unawaited(_popups.close());
     reports.removeListener(_reportsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

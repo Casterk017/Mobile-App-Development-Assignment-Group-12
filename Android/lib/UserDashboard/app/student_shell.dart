@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'student_offline.dart';
 import '../features/profile/data/student_avatar_gateway.dart';
 import '../features/profile/models/student_avatar_photo.dart';
@@ -6,9 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'student_preferences.dart';
+import '../features/notifications/data/local_notification_service.dart';
 import '../features/notifications/data/student_activity_gateway.dart';
+import '../features/notifications/models/student_popup_event.dart';
 import '../features/notifications/view_models/student_activity_controller.dart';
 import '../features/notifications/views/student_notifications_page.dart';
+import '../features/notifications/widgets/student_notification_banner.dart';
+import '../features/my_reports/views/report_details_page.dart';
 
 import '../features/community_chat/view_models/community_chat_view_model.dart';
 import '../features/community_chat/view_models/student_chat_session.dart';
@@ -54,6 +60,8 @@ class StudentShell extends StatefulWidget {
     this.chatSession,
     this.activityGateway,
     this.activityPreferences,
+    this.systemNotifier,
+    this.popupDuration = const Duration(milliseconds: 4500),
     this.outbox,
   }) : assert(map == null || mapBuilder == null);
   final StudentOutboxController? outbox;
@@ -64,6 +72,8 @@ class StudentShell extends StatefulWidget {
   final StudentChatSession? chatSession;
   final StudentActivityGateway? activityGateway;
   final StudentPreferences? activityPreferences;
+  final StudentSystemNotifier? systemNotifier;
+  final Duration popupDuration;
   final StudentProfileUiModel? profile;
   final Future<void> Function(StudentProfileUiModel)? onProfileChanged;
   final Future<String?> Function(StudentAvatarPhoto?)? onAvatarChanged;
@@ -92,6 +102,9 @@ class StudentShellState extends State<StudentShell> {
   }
 
   StudentActivityController? _activity;
+  StreamSubscription<StudentPopupEvent>? _popupSubscription;
+  StudentPopupEvent? _activePopup;
+  Timer? _popupTimer;
   int _index = 0;
   late String _displayName;
   late StudentProfileUiModel _profile;
@@ -110,6 +123,10 @@ class StudentShellState extends State<StudentShell> {
         read: preferences.readString,
         write: preferences.writeString,
       )..addListener(_activityChanged);
+      _popupSubscription = _activity!.popups.listen(_handlePopupEvent);
+      if (widget.systemNotifier != null) {
+        unawaited(widget.systemNotifier!.ensurePermission());
+      }
     }
     _profile =
         widget.profile ??
@@ -129,8 +146,59 @@ class StudentShellState extends State<StudentShell> {
     if (mounted) setState(() {});
   }
 
+  void _handlePopupEvent(StudentPopupEvent event) {
+    if (!mounted) return;
+    _popupTimer?.cancel();
+    setState(() => _activePopup = event);
+    _popupTimer = Timer(widget.popupDuration, () {
+      if (mounted && _activePopup?.id == event.id) {
+        setState(() => _activePopup = null);
+      }
+    });
+
+    final notifier = widget.systemNotifier;
+    if (notifier != null) {
+      final formatted = formatStudentPopup(event, CampusStrings.of(context));
+      unawaited(
+        notifier.show(
+          id: event.id.hashCode & 0x7fffffff,
+          title: formatted.title,
+          body: formatted.body,
+          payload: event.id,
+        ),
+      );
+    }
+  }
+
+  void _dismissPopup() {
+    _popupTimer?.cancel();
+    if (mounted && _activePopup != null) {
+      setState(() => _activePopup = null);
+    }
+  }
+
+  void _openPopupTarget(StudentPopupEvent event) {
+    _dismissPopup();
+    if (event.kind == StudentPopupKind.reportUpdate &&
+        event.reportNotice != null) {
+      final notice = event.reportNotice!;
+      _activity?.markNotificationsRead([notice]);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReportDetailsPage(report: notice.report),
+        ),
+      );
+      return;
+    }
+    if (event.kind == StudentPopupKind.chatMessage) {
+      _navigate(2);
+    }
+  }
+
   @override
   void dispose() {
+    _popupTimer?.cancel();
+    unawaited(_popupSubscription?.cancel());
     _activity?.removeListener(_activityChanged);
     _activity?.dispose();
     super.dispose();
@@ -224,59 +292,91 @@ class StudentShellState extends State<StudentShell> {
         if (!didPop && _index != 0) _navigate(0);
       },
       child: Scaffold(
-        body: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
-          ),
-          child: ColoredBox(
-            color: DashboardPage.headerStart,
-            child: SafeArea(
-              top: true,
-              bottom: false,
-              child: IndexedStack(
-                index: _index,
-                children: [
-                  DashboardPage(
-                    username: _displayName,
-                    avatarUrl: _profile.avatarUrl,
-                    onOpenSettings: _openSettings,
-                    onOpenNotifications: _activity == null
-                        ? null
-                        : _openNotifications,
-                    unreadNotifications: _activity?.unreadNotifications ?? 0,
-                    onOpenMap: widget.onOpenMap == null
-                        ? null
-                        : () => widget.onOpenMap!(context),
-                    helpContacts: widget.helpContacts,
-                    map: widget.map,
-                    mapBuilder: widget.mapBuilder,
+        body: Stack(
+          children: [
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
+              ),
+              child: ColoredBox(
+                color: DashboardPage.headerStart,
+                child: SafeArea(
+                  top: true,
+                  bottom: false,
+                  child: IndexedStack(
+                    index: _index,
+                    children: [
+                      DashboardPage(
+                        username: _displayName,
+                        avatarUrl: _profile.avatarUrl,
+                        onOpenSettings: _openSettings,
+                        onOpenNotifications: _activity == null
+                            ? null
+                            : _openNotifications,
+                        unreadNotifications:
+                            _activity?.unreadNotifications ?? 0,
+                        onOpenMap: widget.onOpenMap == null
+                            ? null
+                            : () => widget.onOpenMap!(context),
+                        helpContacts: widget.helpContacts,
+                        map: widget.map,
+                        mapBuilder: widget.mapBuilder,
+                      ),
+                      (widget.reportsConnected ?? widget.dataConnected)
+                          ? MyReportsPage(
+                              viewModel: widget.reportsViewModel,
+                              outbox: widget.outbox,
+                            )
+                          : pending(),
+                      !widget.dataConnected && widget.chatSession == null
+                          ? pending()
+                          : widget.adminChatViewModel == null
+                          ? CommunityChatPage(viewModel: widget.chatViewModel)
+                          : CommunityChatRoomsPage(
+                              studentGroup: widget.chatViewModel,
+                              adminGroup: widget.adminChatViewModel!,
+                              session: widget.chatSession,
+                              activity: _activity,
+                              active: _index == 2,
+                            ),
+                      (widget.rankingConnected ?? widget.dataConnected)
+                          ? LeaderboardPage(
+                              viewModel: widget.leaderboardViewModel,
+                            )
+                          : pending(),
+                    ],
                   ),
-                  (widget.reportsConnected ?? widget.dataConnected)
-                      ? MyReportsPage(
-                          viewModel: widget.reportsViewModel,
-                          outbox: widget.outbox,
-                        )
-                      : pending(),
-                  !widget.dataConnected && widget.chatSession == null
-                      ? pending()
-                      : widget.adminChatViewModel == null
-                      ? CommunityChatPage(viewModel: widget.chatViewModel)
-                      : CommunityChatRoomsPage(
-                          studentGroup: widget.chatViewModel,
-                          adminGroup: widget.adminChatViewModel!,
-                          session: widget.chatSession,
-                          activity: _activity,
-                          active: _index == 2,
-                        ),
-                  (widget.rankingConnected ?? widget.dataConnected)
-                      ? LeaderboardPage(viewModel: widget.leaderboardViewModel)
-                      : pending(),
-                ],
+                ),
               ),
             ),
-          ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                transitionBuilder: (child, animation) => SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 1),
+                    end: Offset.zero,
+                  ).animate(
+                    CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                  ),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: _activePopup == null
+                    ? const SizedBox.shrink()
+                    : StudentNotificationBanner(
+                        key: ValueKey(_activePopup!.id),
+                        event: _activePopup!,
+                        onTap: () => _openPopupTarget(_activePopup!),
+                        onDismiss: _dismissPopup,
+                      ),
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: StudentBottomNavigation(
           selectedIndex: _index,

@@ -2094,6 +2094,25 @@ class CampusStrings {
       '无法保存语言，已保留之前的选择。',
     ],
     'saving': ['Saving…', 'Menyimpan…', '正在保存…'],
+    'popupNewMessage': ['New chat message', 'Mesej sembang baharu', '新聊天消息'],
+    'popupCommunityChat': [
+      'Campus Safety Circle',
+      'Komuniti Keselamatan Kampus',
+      '校园安全群聊',
+    ],
+    'popupFacilitiesChat': [
+      'Facilities Support',
+      'Sokongan Kemudahan',
+      '设施支持',
+    ],
+    'popupCleanerChat': ['Cleaner Support', 'Sokongan Kebersihan', '清洁支持'],
+    'popupParkingChat': ['Parking Support', 'Sokongan Parkir', '停车支持'],
+    'popupSecurityChat': [
+      'Security Support',
+      'Sokongan Keselamatan',
+      '安保支持',
+    ],
+    'dismissNotification': ['Dismiss notification', 'Tutup pemberitahuan', '关闭通知'],
   };
 }
 
