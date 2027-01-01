@@ -12,7 +12,7 @@ The **UTS Campus Safety & Incident Reporting System** is a cross-platform mobile
 
 ### Tech Stack
 
-- **Mobile Application (`Android/`):** Flutter (Dart) with `supabase_flutter` & `flutter_dotenv`
+- **Mobile Application (`Android/`):** Flutter (Dart) with `supabase_flutter`, `flutter_dotenv`, `google_maps_flutter`, `geolocator`, `sqflite`, `image_picker`, `shared_preferences`, and `url_launcher`
 - **Web Administration Portal (`Website/`):** TypeScript + Vite (`@supabase/supabase-js`)
 - **Backend, Auth & Security (`supabase/` + `Database/`):** Supabase (PostgreSQL, Auth, Row-Level Security, Storage, Realtime, Edge Functions), environment-variable secret management (`.env`), and pre-seeded dummy data for testing.
 
@@ -99,10 +99,10 @@ Mobile-App-Development-Assignment-Group-12/
 
 ### Mobile App Folders (`Android/`)
 
-1. `Android/lib/UserDashboard/` (Owner: `@KaiSheng1030`): Mobile authentication (sign-in, sign-up, password recovery), profile editing, landing screens (`UserDashboard.dart`), mobile report submission (`report_submission/`), paginated report history, Top-20 + personal rank leaderboard, and two-mode live chat interface.
-2. `Android/lib/Map/` (Owner: `@HamsterSaMe`): Interactive UTS campus map widget, preset pin markers, privacy-safe pin report summaries, and on-demand GPS capture logic.
+1. `Android/lib/UserDashboard/` (Owner: `@KaiSheng1030`): Mobile authentication (sign-in, sign-up, password recovery), profile editing with camera/gallery **profile photo** upload & removal, multilingual localization (`en`, `ms`, `zh`), emergency/safety help dialog, Home dashboard with live campus location & recent report card, multi-photo incident submission with pre-submit photo previews, **My Reports** overview + paginated history + **offline outbox panel**, in-app **report notifications** & unread chat badges, podium-style Top-20 + personal rank leaderboard (with offline cache), and two-mode live chat with an **offline chat outbox**.
+2. `Android/lib/Map/` (Owner: `@HamsterSaMe`): Interactive UTS campus map widget, preset pin markers, quick-report pin sheet, local **campus building photo caching** (`campus_location_image_cache.dart`), privacy-safe pin report summaries, and on-demand GPS capture logic.
 3. `Android/lib/Report/` (Owner: `@wongenxi`): Mobile incident report form (loading dynamic active categories) and multi-photo submission logic.
-4. `Android/lib/Database/` (Owner: `@Casterk017`): Standardized Dart Supabase wrapper services, immutable models, Realtime helpers, typed `DatabaseException` handling, and opt-in SQLite offline cache + FIFO pending report outbox (`local/`). See [`Android/lib/Database/README.md`](Android/lib/Database/README.md).
+4. `Android/lib/Database/` (Owner: `@Casterk017`): Standardized Dart Supabase wrapper services, immutable models, Realtime helpers, typed `DatabaseException` handling, and the SQLite offline cache + guarded FIFO pending report outbox (`local/`). See [`Android/lib/Database/README.md`](Android/lib/Database/README.md).
 
 ### Web Portal Folders (`Website/`)
 
@@ -128,7 +128,7 @@ Mobile-App-Development-Assignment-Group-12/
 - **On-Demand GPS Trust Badge:** Optional reporter GPS coordinates (`reporter_lat`, `reporter_lng`) are verified server-side by a database trigger against `campus_settings` bounds to stamp `is_gps_verified`, without blocking students who submit reports after leaving campus or from areas with weak indoor GPS.
 - **Private Multi-Photo Evidence (`report-attachments`):** Students can attach multiple photos per report, stored in a private bucket and served via short-lived, RBAC-gated signed URLs.
 - **Paginated Report History & Audit Timeline (`report_updates`):** Reports generate sequential tracking codes (`UTS-1001`, etc.), log status transitions (`pending`, `in_progress`, `resolved`, `rejected`) with staff notes, and load newest-first in paginated batches of the **latest 10** (`limit = 10`, `offset = 0`) returning `{ items, totalCount, hasMore }`.
-- **Offline SQLite Cache & Pending Outbox (`Android/lib/Database/local/`):** Opt-in mobile cache (`campus_safety_cache.db`, schema v2) for pins, bounds, categories, student profile + avatar (`avatar_url` / `avatar_local_path`), reports, and recent chats with FIFO offline report queueing and automatic per-user wipe on sign-out.
+- **Offline Support & Sync (`Android/lib/Database/local/` + `UserDashboard/`):** Full mobile offline support backed by SQLite (`campus_safety_cache.db`, schema v2) and local caches: caches campus pins & building photos, GPS bounds, categories, student profile + avatar (`avatar_url` / `avatar_local_path`), reports, leaderboards, and recent chats; queues offline **report submissions** (with guarded `safeMode` duplicate protection, outbox panel UI, and retry-after-review) and **chat messages** while offline, and wipes user-owned data automatically on sign-out.
 
 ### C. Automated Contribution Ledger & Leaderboards
 
@@ -145,7 +145,8 @@ Mobile-App-Development-Assignment-Group-12/
 ### E. Security, Admin Self-Registration, Account Provisioning & Password Recovery
 
 - **Strict Database Isolation (`Database/` Wrappers):** All Supabase queries, Realtime subscriptions, and typed error handling (`DatabaseException`) are encapsulated inside `Android/lib/Database/` (Dart) and `Website/src/Database/` (TypeScript).
-- **Profile Pictures (`profile-avatars` Storage + `profiles.avatar_url`):** Public-read, owner-write Storage bucket (max 5 MB, JPEG/PNG/WebP, scoped to `{auth.uid()}/...`) backed by `profiles.avatar_url`, leaderboard RPCs (`get_leaderboard` & `get_my_rank`), and SQLite v2 offline profile caching. Both Department Admins and the Super Admin can upload, preview, replace, or remove their profile picture from **My profile** on the web portal, with automatic initials fallback across the topbar, Accounts, Rankings, and Chat.
+- **Profile Pictures (`profile-avatars` Storage + `profiles.avatar_url`):** Public-read, owner-write Storage bucket (max 5 MB, JPEG/PNG/WebP, scoped to `{auth.uid()}/...`) backed by `profiles.avatar_url`, leaderboard RPCs (`get_leaderboard` & `get_my_rank`), and SQLite v2 offline profile caching. Both **students on Android** (camera/gallery picker + preview in **Edit Profile**) and **Admins / Super Admin on the web portal** (**My profile**) can upload, preview, replace, or remove their profile picture, with automatic initials fallback everywhere.
+- **In-App Notifications, Unread Badges & Localization (Mobile):** Students receive account-scoped report status notifications (`student_notifications_page.dart`), live unread indicators on chat rooms & navigation, emergency/safety contact actions (`safety_help.dart`), and full **English (`en`), Bahasa Melayu (`ms`), and Chinese (`zh`)** UI localization.
 - **Admin Sign-Up with Pending Approval (`register-admin` Edge Function):** Staff can request an administrator account directly on `/login` (**Admin Sign Up** tab). The server hardcodes `role = 'admin'` and `department = null` (`email_confirm: true`), holding the account on a **Waiting for department assignment** screen with zero report/chat RLS access until approved.
 - **Real-Time Super Admin Alerts & Department Assignment (`admin-accounts` Edge Function):** When a new unassigned admin signs up, the Super Admin receives live **Notification Bell items, pop-up Toasts, Desktop alerts, an Accounts sidebar badge, and an Overview banner**. In **Accounts**, the Super Admin can assign, change, or unassign departments on `role = 'admin'` accounts (syncing `auth.users.app_metadata` + `public.profiles`), create admins directly, hard-delete accounts (`ON DELETE SET NULL` preserving campus history), and send privacy-preserving password recovery emails. Account roles (`user`, `admin`, `super_admin`) remain strictly immutable.
 

@@ -26,19 +26,32 @@ Flutter (Android) student mobile application for the **UTS Campus Safety & Incid
 
 ---
 
-## 2. Module Layout
+## 2. Key Student App Features
 
-- `lib/UserDashboard/` — Student sign-in, self-registration, password recovery, dashboard overview, paginated report history, Top-20 + personal rank leaderboard, and two-mode chat (Community + Department Admin support).
-- `lib/Map/` — Interactive UTS campus Google Map, 19 preset campus pins, privacy-safe pin report summaries, and on-demand GPS capture.
-- `lib/Report/` — Incident submission form loading dynamic active categories and multi-photo attachments.
-- `lib/Database/` — Standardized Supabase Dart wrapper services plus the opt-in **SQLite offline cache & FIFO pending report outbox** (`lib/Database/local/`). See [`lib/Database/README.md`](lib/Database/README.md).
+- **Authentication & Profile Photos:** Student sign-in, self-registration, password recovery, display name/alias editing, and camera/gallery **profile picture** upload, preview & removal (`profile-avatars` bucket + SQLite v2 avatar cache).
+- **Home Dashboard & Emergency Help:** Live campus GPS location controller, interactive campus map preview, recent report card, and an **Emergency / Safety Help** sheet with confirmed phone dialer actions.
+- **Incident Reporting & Evidence Preview:** Camera & gallery multi-photo attachments with pre-submit **photo review previews**, preset pin location banner & building photos, editable location details, and on-demand GPS verification.
+- **My Reports & Offline Outbox Panel:** Report overview metrics, newest-first paginated history, and a dedicated **Offline Outbox panel** (`student_outbox_panel.dart`) displaying queued/failed offline reports with duplicate-safe review & manual retry controls.
+- **Real-Time & Offline-Queued Chat:** Two-mode chat (**Community** + **Department Support**), unread room badges, sender blocking, message flagging, and an **offline chat outbox** (`student_chat_outbox.dart`) that queues unsent messages locally and flushes on reconnect.
+- **In-App Notifications:** Account-scoped report status notifications page (`student_notifications_page.dart`) with read/unread tracking and bottom-navigation badges.
+- **Podium Leaderboard & Offline Cache:** Monthly & All-Time Top-20 rankings with podium medals, personal rank outside Top 20, and local caching (`student_leaderboard_cache.dart`) for offline viewing.
+- **Localization & Theme:** English (`en`), Bahasa Melayu (`ms`), and Chinese (`zh`) UI localization (`locale_controller.dart`) plus light/dark theme support.
 
 ---
 
-## 3. Running Tests & Building Release APK
+## 3. Module Layout
+
+- `lib/UserDashboard/` — Student shell & bottom navigation, auth screens, Home dashboard & safety help, Edit Profile & avatar gateway, report submission & evidence preview, My Reports & offline outbox panel, notifications & unread badges, podium leaderboard & cache, two-mode chat & chat outbox, and language/theme settings.
+- `lib/Map/` — Interactive UTS campus Google Map, 19 preset campus pins, pin detail & quick-report sheet, local building photo cache (`campus_location_image_cache.dart`), privacy-safe pin report summaries, and GPS bounds camera handling.
+- `lib/Report/` — Incident submission form models/logic loading dynamic active categories and multi-photo uploads.
+- `lib/Database/` — Standardized Supabase Dart wrapper services plus the **SQLite offline cache & guarded FIFO pending report outbox** (`lib/Database/local/`). See [`lib/Database/README.md`](lib/Database/README.md).
+
+---
+
+## 4. Running Tests & Building Release APK
 
 ```bash
-# Run unit & SQLite offline cache tests
+# Run full unit & widget test suite (SQLite offline cache, chat outbox, avatars, notifications, UI & map tests)
 flutter test
 
 # Build release APK for GitHub Releases (linked from the Website `/` landing page)
