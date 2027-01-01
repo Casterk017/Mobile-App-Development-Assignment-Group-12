@@ -55,7 +55,7 @@ Flutter (Android) student mobile application for the **UTS Campus Safety & Incid
 flutter test
 
 # Build release APK for GitHub Releases (linked from the Website `/` landing page)
-flutter build apk --release
+flutter build apk --release -t lib/UserDashboard/UserDashboard.dart
 ```
 
 The release APK is generated at `build/app/outputs/flutter-apk/app-release.apk`. Upload it as `app-release.apk` under **GitHub Releases** on `Casterk017/Mobile-App-Development-Assignment-Group-12` so the web landing page's **Download Android App** button serves the latest build automatically.
