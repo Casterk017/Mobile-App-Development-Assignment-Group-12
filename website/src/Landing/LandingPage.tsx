@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../AdminDashboard/auth/auth'
 import { homeFor } from '../AdminDashboard/auth/routes'
 import Icon from '../AdminDashboard/components/Icons'
 import { useTheme } from '../AdminDashboard/useTheme'
+import InstructionManualModal from './InstructionManualModal'
+import type { ManualTab } from './InstructionManualModal'
 import './landing.css'
 
 const GITHUB_RELEASES_PAGE =
@@ -17,6 +20,7 @@ const APK_VERSION =
 export default function LandingPage() {
   const { mode, toggle } = useTheme()
   const { profile, loading } = useAuth()
+  const [manualTab, setManualTab] = useState<ManualTab | null>(null)
   const staffDestination = !loading && profile ? homeFor(profile.role) : '/login'
   const staffActionLabel = !loading && profile ? 'Open Dashboard' : 'Admin Sign In'
 
@@ -38,6 +42,13 @@ export default function LandingPage() {
             <a href="#download" className="landing-nav-link">
               Download App
             </a>
+            <button
+              type="button"
+              className="landing-nav-link landing-nav-btn"
+              onClick={() => setManualTab('android')}
+            >
+              User Manual
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -134,6 +145,14 @@ export default function LandingPage() {
                 </svg>
                 Download app-release.apk
               </a>
+              <button
+                type="button"
+                className="btn btn-secondary landing-cta-btn"
+                onClick={() => setManualTab('android')}
+              >
+                <Icon name="reports" size={16} />
+                Instruction Manual
+              </button>
               <a
                 href={GITHUB_RELEASES_PAGE}
                 target="_blank"
@@ -199,6 +218,13 @@ export default function LandingPage() {
                   ? 'Open Admin Dashboard'
                   : 'Go to Admin Login'}
               </Link>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setManualTab('web')}
+              >
+                View Admin Portal Guide
+              </button>
             </div>
           </article>
         </section>
@@ -264,6 +290,13 @@ export default function LandingPage() {
           </p>
           <div className="landing-footer-links">
             <a href="#download">Download App</a>
+            <button
+              type="button"
+              className="landing-footer-btn"
+              onClick={() => setManualTab('android')}
+            >
+              Instruction Manual
+            </button>
             <Link to="/login">Admin Login</Link>
             <a href={GITHUB_RELEASES_PAGE} target="_blank" rel="noopener noreferrer">
               GitHub Releases
@@ -271,6 +304,14 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {manualTab && (
+        <InstructionManualModal
+          initialTab={manualTab}
+          apkDownloadUrl={APK_DOWNLOAD_URL}
+          onClose={() => setManualTab(null)}
+        />
+      )}
     </div>
   )
 }
