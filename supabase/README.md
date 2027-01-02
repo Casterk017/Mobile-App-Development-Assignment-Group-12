@@ -20,6 +20,7 @@ Or paste the migrations in order in the Supabase Dashboard **SQL Editor**:
 5. `migrations/202612110001_staff_start_student_chat.sql` — `list_students_for_chat` and `get_or_create_student_chat` RPCs allowing staff (`admin` for own department, `super_admin` for any department) to initiate student support chats.
 6. `migrations/202612300001_dynamic_departments_and_admin_signup.sql` — Dynamic `public.departments` table (replaces hardcoded 4-department `CHECK` constraints with `ON UPDATE CASCADE ON DELETE RESTRICT` foreign keys), pending-approval admin support (`role = 'admin'`, `department = NULL`, `requested_department`), immutable `profiles.role` trigger guard, Super Admin `DELETE` policy on `category_department_map`, `get_leaderboard` update allowing regular admins to view Admin rankings, and `supabase_realtime` publication on `public.profiles` for live pending-admin notifications.
 7. `migrations/202612310001_profile_avatars.sql` — Adds nullable `profiles.avatar_url`, creates the public-read / owner-write `profile-avatars` Storage bucket (5 MB max, `jpeg`/`png`/`webp`, path `{auth.uid()}/avatar_{timestamp}.{ext}`), and adds `avatar_url` to `get_leaderboard` and `get_my_rank`.
+8. `migrations/202701020001_super_admin_only_chat_moderation.sql` — Restricts `chat_messages` deletion and `chat_message_reports` moderation (`SELECT`/`UPDATE` on other users' flags) strictly to `super_admin` across `community` and `user_admin` channels.
 
 ## 2. Deploy Edge Functions
 

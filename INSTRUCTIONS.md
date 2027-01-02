@@ -150,7 +150,7 @@ Output APK location: `Android/build/app/outputs/flutter-apk/app-release.apk`.
 - **Chat (`/admin/chat`):**
   - Reply to student support chats routed to your department or click **`+`** next to **Students** to start a new student conversation.
   - Chat privately with the **Super Admin** under **Super Admin**.
-  - Participate in and moderate **Campus Safety Circle** (admins can delete inappropriate messages in Community chat only).
+  - Participate in **Campus Safety Circle** *(only the Super Admin has message moderation/deletion privileges)*.
 - **My Profile (Top-Right Profile Chip):** Update your display name, chat alias, password, or **Upload / Change / Remove** your profile picture (JPG/PNG/WebP, max 5 MB), which updates across the topbar, Accounts, Rankings, and Chat.
 - **Notifications & Theme:** Click the **Bell** icon to review live notifications or enable desktop browser alerts; click the **Sun/Moon** button to toggle Light/Dark mode.
 
@@ -166,7 +166,7 @@ Includes everything above across **all departments**, plus exclusive system cont
   - Click **Assign dept** / **Department** on any `Admin` account to assign, reassign, or unassign their department. *(Roles are permanently fixed — Student, Admin, and Super Admin accounts never mix.)*
   - Click **+ Create admin** to provision a new admin directly, **Recovery email** to send a password reset link without ever viewing passwords, or **Delete** to hard-delete an account while preserving historical reports/messages as "Deleted user".
 - **Interactive Campus Map (`/superadmin/map`):** Add, edit, upload photos for, and delete preset UTS campus pins (historical reports remain intact via `ON DELETE SET NULL`), and edit/expand the UTS campus GPS bounds (`campus_settings`) used for server-side GPS verification.
-- **Full Reports & Chat Moderation:** Delete reports if needed, filter student support chats by department, open private chats with any Department Admin, and moderate/delete messages across both **Community** and student–admin (`user_admin`) threads.
+- **Full Reports & Chat Moderation:** Delete reports if needed, filter student support chats by department, open private chats with any Department Admin, and (exclusively as Super Admin) moderate/delete messages across both **Community** and student–admin (`user_admin`) threads.
 
 ---
 

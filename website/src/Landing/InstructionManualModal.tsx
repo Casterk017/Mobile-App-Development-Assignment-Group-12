@@ -269,7 +269,7 @@ export default function InstructionManualModal({
               </li>
               <li>
                 <strong>Chat:</strong> Reply to students in your department, start new student
-                support chats, message the Super Admin privately, and moderate{' '}
+                support chats, message the Super Admin privately, and participate in{' '}
                 <strong>Campus Safety Circle</strong>.
               </li>
               <li>
@@ -301,8 +301,9 @@ export default function InstructionManualModal({
                 preset campus pins and update UTS campus GPS bounds.
               </li>
               <li>
-                <strong>System-Wide Moderation:</strong> Oversee reports across all departments and
-                moderate both Community and student–admin support chats.
+                <strong>System-Wide Moderation:</strong> Oversee reports across all departments;
+                only the Super Admin can moderate and delete messages in both Community and
+                student–admin support chats.
               </li>
             </ul>
           </section>

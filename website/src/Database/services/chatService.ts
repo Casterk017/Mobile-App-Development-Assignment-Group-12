@@ -230,10 +230,9 @@ export async function sendMessage(channelId: string, body: string): Promise<Chat
 }
 
 /**
- * Moderation: Deletes a chat message.
- * RLS enforces:
- * - Regular `admin`: can delete messages inside the `community` channel ONLY.
- * - `super_admin`: can delete messages inside both `community` and `user_admin` channels.
+ * Moderation (Super Admin only): Deletes a chat message.
+ * RLS enforces that only `super_admin` can delete messages inside `community`
+ * and `user_admin` channels (`admin_super_admin` staff chats are preserved).
  */
 export async function deleteMessage(messageId: string): Promise<void> {
   try {
@@ -249,9 +248,8 @@ export async function deleteMessage(messageId: string): Promise<void> {
 }
 
 /**
- * Moderation: Lists flagged chat messages.
- * RLS automatically scopes regular `admin` to `community` flags and grants `super_admin`
- * visibility across both `community` and `user_admin` flags.
+ * Moderation (Super Admin only): Lists flagged chat messages across `community`
+ * and `user_admin` channels.
  */
 export async function getFlaggedMessages(
   status?: MessageFlagStatus,
@@ -275,7 +273,7 @@ export async function getFlaggedMessages(
 }
 
 /**
- * Moderation: Updates the review status of a flagged message (`reviewed` or `dismissed`).
+ * Moderation (Super Admin only): Updates the review status of a flagged message (`reviewed` or `dismissed`).
  */
 export async function updateFlaggedMessageStatus(
   flagId: string,

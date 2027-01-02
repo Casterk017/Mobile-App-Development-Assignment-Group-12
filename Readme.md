@@ -19,7 +19,7 @@ The **UTS Campus Safety & Incident Reporting System** is a cross-platform mobile
 ### System Roles & Access Model
 
 - **Student (`user`):** Self-registers inside the Android mobile app; submits incident reports anchored to campus map pins (with offline SQLite caching & queued submission support), tracks report timelines, participates in community and department chats, and earns contribution points.
-- **Department Admin (`admin`):** Either provisioned directly by the Super Admin or self-registered via **Admin Sign Up** on `/login` in a **pending-approval** state (`department = null`) until the Super Admin assigns them to a department (seeded with **`facilities`**, **`cleaner`**, **`parking`**, and **`security`**, plus any custom departments added by the Super Admin). Regular admins have scoped access to their department's reports, student support chats, community moderation, and the **Admin ranking** leaderboard.
+- **Department Admin (`admin`):** Either provisioned directly by the Super Admin or self-registered via **Admin Sign Up** on `/login` in a **pending-approval** state (`department = null`) until the Super Admin assigns them to a department (seeded with **`facilities`**, **`cleaner`**, **`parking`**, and **`security`**, plus any custom departments added by the Super Admin). Regular admins have scoped access to their department's reports, student support chats, Community chat participation, and the **Admin ranking** leaderboard.
 - **Super Admin (`super_admin`):** Full system oversight across all departments, accounts (including assigning/reassigning admin departments with live pending-admin notifications), dynamic report categories & departments, interactive map pins, campus GPS boundaries, chat moderation, and both student and admin leaderboards.
 - **Fixed Account Roles:** `user`, `admin`, and `super_admin` accounts never mix — roles are permanently fixed and cannot be promoted or demoted.
 
@@ -47,7 +47,8 @@ Mobile-App-Development-Assignment-Group-12/
 │   │   ├── 202611250004_seed_reference_data.sql
 │   │   ├── 202612110001_staff_start_student_chat.sql
 │   │   ├── 202612300001_dynamic_departments_and_admin_signup.sql
-│   │   └── 202612310001_profile_avatars.sql
+│   │   ├── 202612310001_profile_avatars.sql
+│   │   └── 202701020001_super_admin_only_chat_moderation.sql
 │   ├── functions/
 │   │   ├── admin-accounts/index.ts
 │   │   └── register-admin/index.ts
@@ -140,7 +141,7 @@ Mobile-App-Development-Assignment-Group-12/
 - **Mobile Chat (Strictly 2 Options):**
   1. **Community Chat (`Campus Safety Circle`):** A campus-wide real-time group chat for all users, with server-stamped sender aliases/role badges, user-level sender blocking (`chat_blocked_users`), and message flagging (`chat_message_reports`).
   2. **Department Admin Chat (`user_admin`):** Students select an active department (seeded with **Facilities**, **Cleaner**, **Parking**, and **Security** — strictly excluding Super Admin) via `get_or_create_department_chat` to open a direct support thread visible to all admins in that department and overseen by the Super Admin.
-- **Web Portal Staff Chat & Tiered Moderation:** Includes private **Admin ↔ Super Admin** (`admin_super_admin`) channels and staff-initiated student support threads (`list_students_for_chat` & `get_or_create_student_chat`) on the web portal. Both Department Admins and the Super Admin can moderate and delete messages/flags in the **Community** chat, while **only the Super Admin** has moderation privilege (`DELETE` messages & review flags) on student–admin (`user_admin`) threads.
+- **Web Portal Staff Chat & Super Admin Moderation:** Includes private **Admin ↔ Super Admin** (`admin_super_admin`) channels and staff-initiated student support threads (`list_students_for_chat` & `get_or_create_student_chat`) on the web portal. **Only the Super Admin** has chat moderation privileges (`DELETE` messages & review/dismiss flags) across both **Community** (`community`) and student–admin (`user_admin`) threads; regular Department Admins can participate in chats without delete/moderation access.
 
 ### E. Security, Admin Self-Registration, Account Provisioning & Password Recovery
 

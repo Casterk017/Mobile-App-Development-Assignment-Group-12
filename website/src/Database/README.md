@@ -88,7 +88,7 @@ const studentRanks = await leaderboardService.getUserRankings('monthly', 10);
 const deptThreads = await chatService.getDepartmentStudentChats(); // Super Admin can pass a department key
 const studentThread = await chatService.getOrCreateStudentChannel(studentId, 'facilities');
 const peerMap = await chatService.getChannelMemberIds(staffChannelIds);
-await chatService.deleteMessage(messageId); // Admin: community only; Super Admin: community + user_admin
+await chatService.deleteMessage(messageId); // Super Admin only: community + user_admin
 ```
 
 ## 3. Deploying `website/` to Vercel (`campussafe.git`)
