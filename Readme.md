@@ -26,7 +26,7 @@ The **UTS Campus Safety & Incident Reporting System** is a cross-platform mobile
 ### Team Roles & Ownership
 
 - `Casterk017` — Project Architecture, Supabase Backend, RLS Security Rules & Cross-Platform `Database/` Wrappers
-- `JoeyHi` — Web Admin & Super Admin Dashboard UI
+- `joey4111` — Web Admin & Super Admin Dashboard UI
 - `Kaisheng1030` — Mobile User Dashboard UI & Analytics
 - `HamsterSaMe` — Mobile Interactive Map, Preset Pins & GPS Location Verification
 - `wongenxi` — Cross-Platform Incident Reporting (Mobile Submission & Web Display)
@@ -108,7 +108,7 @@ Mobile-App-Development-Assignment-Group-12/
 ### Web Portal Folders (`Website/`)
 
 1. `Website/src/Landing/` (Owner: `@Casterk017`): Public landing page at `/` featuring direct Android APK download via GitHub Releases (`releases/latest/download/app-release.apk`) and entry to the administrator-only `/login` portal (with clear messaging that student sign-up lives in the Android app).
-2. `Website/src/AdminDashboard/` (Owner: `@JoeyHi`): Web interface for Department Admins and the Super Admin (admin sign-in & pending-approval sign-up, analytics, Super Admin category & department manager modal, map pin & campus bounds management, account department assignment with real-time pending-admin alerts, and multi-tier chat/moderation).
+2. `Website/src/AdminDashboard/` (Owner: `@joey4111`): Web interface for Department Admins and the Super Admin (admin sign-in & pending-approval sign-up, analytics, Super Admin category & department manager modal, map pin & campus bounds management, account department assignment with real-time pending-admin alerts, and multi-tier chat/moderation).
 3. `Website/src/Report/` (Owner: `@wongenxi`): Web report list (paginated), Report Details view with audit timeline & signed photo URLs, and status resolution controls.
 4. `Website/src/Database/` (Owner: `@Casterk017`): Strongly typed TypeScript Supabase wrapper services for the Vite web portal. See [`Website/src/Database/README.md`](Website/src/Database/README.md) and [`Website/Readme.md`](Website/Readme.md).
 
